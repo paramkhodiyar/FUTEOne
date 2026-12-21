@@ -1,7 +1,7 @@
 "use client";
 
 import type { HealthStatus } from "@briefline/contracts";
-import { CheckCircle2, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-feedback";
+import { useAuth } from "@/features/auth/auth-provider";
 import { apiRequest } from "@/lib/api-client";
 
 export default function OverviewPage() {
+  const { session } = useAuth();
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,9 +48,13 @@ export default function OverviewPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Phase 0 · Foundation"
+        eyebrow={session?.organisation.name ?? "Workspace"}
         title="Overview"
-        description="Core monorepo, Express API, PostgreSQL connectivity, and reusable UI shell."
+        description={
+          session
+            ? `Signed in as ${session.user.displayName} (${session.user.role.toLowerCase()}).`
+            : "Your Briefline workspace."
+        }
         actions={
           <Button
             variant="outline"
@@ -62,46 +68,42 @@ export default function OverviewPage() {
         }
       />
 
-      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-label="Foundation status">
+      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-label="Workspace status">
         <Card>
           <CardHeader>
-            <CardTitle>API Service</CardTitle>
-            <CardDescription>Express `/api/v1` via same-origin Next.js proxy</CardDescription>
+            <CardTitle>Organisation</CardTitle>
+            <CardDescription>Server-verified tenant boundary</CardDescription>
           </CardHeader>
-          <CardContent>
-            {loading ? (
-              <Skeleton className="h-6 w-28" />
-            ) : error ? (
-              <Badge variant="error">
-                <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Unreachable
-              </Badge>
-            ) : (
+          <CardContent className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-text-primary">
+              {session?.organisation.name ?? "—"}
+            </p>
+            <div>
               <Badge variant="approved">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {health?.status === "ok" ? "Healthy" : "Degraded"}
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Tenant isolated
               </Badge>
-            )}
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>PostgreSQL</CardTitle>
-            <CardDescription>Direct `pg` pool with SQL migrations</CardDescription>
+            <CardTitle>API &amp; Database</CardTitle>
+            <CardDescription>Express `/api/v1` + PostgreSQL</CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (
               <Skeleton className="h-6 w-28" />
-            ) : health?.database === "connected" ? (
+            ) : health?.status === "ok" && health.database === "connected" ? (
               <Badge variant="approved">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Connected
+                Healthy
               </Badge>
             ) : (
               <Badge variant="error">
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Disconnected
+                Unavailable
               </Badge>
             )}
           </CardContent>
@@ -110,13 +112,29 @@ export default function OverviewPage() {
         <Card className="md:col-span-2 lg:col-span-1">
           <CardHeader>
             <CardTitle>Next Phase</CardTitle>
-            <CardDescription>Identity, RBAC, and tenant isolation</CardDescription>
+            <CardDescription>Projects, uploads, and version history</CardDescription>
           </CardHeader>
           <CardContent>
-            <Badge variant="pending">Phase 1 queued</Badge>
+            <Badge variant="pending">Phase 2 queued</Badge>
           </CardContent>
         </Card>
       </section>
+
+      {session ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Granted permissions</CardTitle>
+            <CardDescription>Enforced on the server for your role.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {session.permissions.map((permission) => (
+              <Badge key={permission} variant="neutral">
+                {permission}
+              </Badge>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {error ? (
         <ErrorState
