@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authRouter } from "../modules/auth/auth.routes.js";
+import { comparisonRouter } from "../modules/comparisons/comparison.routes.js";
 import { documentRouter } from "../modules/documents/document.routes.js";
 import { organisationRouter } from "../modules/organisations/organisation.routes.js";
 import { projectRouter } from "../modules/projects/project.routes.js";
@@ -16,5 +17,6 @@ export function createApiRouter(): Router {
   router.use(organisationRouter);
   router.use(projectRouter);
   router.use(documentRouter);
+  router.use(comparisonRouter);
   return router;
 }
