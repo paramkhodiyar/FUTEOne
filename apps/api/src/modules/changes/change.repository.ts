@@ -10,6 +10,7 @@ import type {
 } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 import { recordAuditEvent } from "../audit/audit.repository.js";
+import { createApprovalNotifications } from "../notifications/notification.repository.js";
 
 interface ChangeRow {
   id: string;
@@ -299,6 +300,8 @@ export async function decideChangeAtomically(params: {
       id: string;
       project_id: string;
       field: string;
+      old_value: string | null;
+      new_value: string | null;
       affected_departments: Department[];
     }>(
       `UPDATE detected_changes
@@ -307,7 +310,7 @@ export async function decideChangeAtomically(params: {
        WHERE organisation_id = $1
          AND id = $2
          AND review_status = 'PENDING'
-       RETURNING id, project_id, field, affected_departments`,
+       RETURNING id, project_id, field, old_value, new_value, affected_departments`,
       [params.organisationId, params.changeId, params.decision],
     );
 
@@ -341,6 +344,24 @@ export async function decideChangeAtomically(params: {
       [params.organisationId, params.changeId, params.reviewerId, params.decision, params.comment],
     );
 
+    let notificationsCreated = 0;
+    if (params.decision === "APPROVED") {
+      const projectResult = await client.query<{ name: string }>(
+        `SELECT name FROM projects WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+        [params.organisationId, changed.project_id],
+      );
+      const projectName = projectResult.rows[0]?.name ?? "Project";
+      notificationsCreated = await createApprovalNotifications(client, {
+        organisationId: params.organisationId,
+        changeId: params.changeId,
+        projectName,
+        field: changed.field,
+        oldValue: changed.old_value,
+        newValue: changed.new_value,
+        affectedDepartments: changed.affected_departments,
+      });
+    }
+
     await recordAuditEvent(client, {
       organisationId: params.organisationId,
       actorId: params.reviewerId,
@@ -353,6 +374,7 @@ export async function decideChangeAtomically(params: {
         field: changed.field,
         decision: params.decision,
         affectedDepartments: changed.affected_departments,
+        notificationsCreated,
         hasComment: Boolean(params.comment),
       },
     });
