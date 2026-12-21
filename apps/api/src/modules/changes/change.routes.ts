@@ -158,6 +158,8 @@ changeRouter.post(
       organisationId: req.tenant!.organisationId,
       changeId,
       versionId: body.versionId,
+      priority: body.priority,
+      note: body.note,
       actorId: req.auth!.userId,
       actorRole: req.auth!.role,
       requestId: req.requestId,

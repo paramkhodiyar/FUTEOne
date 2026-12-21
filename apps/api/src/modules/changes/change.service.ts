@@ -59,6 +59,7 @@ export async function getAuthorizedChangesWithCount(params: {
     listChangesByTenant({
       organisationId: params.organisationId,
       status: params.query.status,
+      queue: params.query.queue,
       projectId: params.query.projectId,
       department: params.query.department,
       q: params.query.q,
@@ -70,6 +71,7 @@ export async function getAuthorizedChangesWithCount(params: {
     countChangesByTenant({
       organisationId: params.organisationId,
       status: params.query.status,
+      queue: params.query.queue,
       projectId: params.query.projectId,
       department: params.query.department,
       q: params.query.q,
@@ -226,6 +228,8 @@ export async function resolveRejectedChange(params: {
   organisationId: string;
   changeId: string;
   versionId: string;
+  priority: number;
+  note?: string;
   actorId: string;
   actorRole: UserRole;
   requestId?: string;
@@ -234,6 +238,8 @@ export async function resolveRejectedChange(params: {
     organisationId: params.organisationId,
     changeId: params.changeId,
     versionId: params.versionId,
+    priority: params.priority,
+    note: params.note?.trim() || null,
     actorId: params.actorId,
   });
 

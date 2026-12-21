@@ -11,6 +11,7 @@ export const reviewDecisionTypeSchema = z.enum(["APPROVED", "REJECTED"]);
 export type ReviewDecisionType = z.infer<typeof reviewDecisionTypeSchema>;
 
 export const changeSortSchema = z.enum([
+  "priority",
   "newest",
   "oldest",
   "updated",
@@ -20,8 +21,12 @@ export const changeSortSchema = z.enum([
 ]);
 export type ChangeSort = z.infer<typeof changeSortSchema>;
 
+export const changeQueueSchema = z.enum(["new", "reapproval"]);
+export type ChangeQueue = z.infer<typeof changeQueueSchema>;
+
 export const listChangesQuerySchema = z.object({
   status: reviewStatusSchema.optional(),
+  queue: changeQueueSchema.optional(),
   projectId: z.string().uuid("Invalid project ID.").optional(),
   department: departmentSchema.optional(),
   q: z.string().trim().max(120).optional(),
@@ -36,6 +41,8 @@ export const listChangesQuerySchema = z.object({
 
 export const resolveChangeRequestSchema = z.object({
   versionId: z.string().uuid("Invalid document version ID."),
+  priority: z.coerce.number().int().min(1).max(3).default(2),
+  note: z.string().trim().max(1000).optional(),
 });
 export type ResolveChangeRequest = z.infer<typeof resolveChangeRequestSchema>;
 
@@ -85,6 +92,8 @@ export const changeListItemSchema = z.object({
   suggestedAction: z.string(),
   impactType: impactTypeSchema,
   reviewStatus: reviewStatusSchema,
+  priority: z.number().int().min(1).max(3),
+  designerNote: z.string().nullable(),
   resolvedByVersionId: z.string().uuid().nullable(),
   resolvedByVersionNumber: z.number().int().positive().nullable(),
   resolvedAt: z.string().nullable(),

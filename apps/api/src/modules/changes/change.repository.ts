@@ -2,6 +2,7 @@ import type {
   ChangeDetail,
   ChangeKind,
   ChangeListItem,
+  ChangeQueue,
   ChangeSort,
   Department,
   ImpactType,
@@ -36,6 +37,8 @@ interface ChangeRow {
   suggested_action: string;
   impact_type: ImpactType;
   review_status: ReviewStatus;
+  priority: number;
+  designer_note: string | null;
   resolved_by_version_id: string | null;
   resolved_by_version_number: number | null;
   resolved_at: Date | null;
@@ -115,6 +118,8 @@ function mapChangeRow(row: ChangeRow): ChangeListItem {
     suggestedAction: row.suggested_action,
     impactType: row.impact_type,
     reviewStatus: row.review_status,
+    priority: Number(row.priority ?? 3),
+    designerNote: row.designer_note,
     resolvedByVersionId: row.resolved_by_version_id,
     resolvedByVersionNumber: row.resolved_by_version_number,
     resolvedAt: row.resolved_at ? row.resolved_at.toISOString() : null,
@@ -126,6 +131,7 @@ function mapChangeRow(row: ChangeRow): ChangeListItem {
 }
 
 const CHANGE_ORDER_BY: Record<ChangeSort, string> = {
+  priority: "dc.priority ASC, COALESCE(dc.resolved_at, dc.created_at) ASC, dc.id ASC",
   newest: "dc.created_at DESC, dc.id DESC",
   oldest: "dc.created_at ASC, dc.id ASC",
   updated: "dc.updated_at DESC, dc.created_at DESC",
@@ -137,6 +143,7 @@ const CHANGE_ORDER_BY: Record<ChangeSort, string> = {
 export async function listChangesByTenant(params: {
   organisationId: string;
   status?: ReviewStatus;
+  queue?: ChangeQueue;
   projectId?: string;
   department?: Department;
   q?: string;
@@ -166,6 +173,8 @@ export async function listChangesByTenant(params: {
        dc.suggested_action,
        dc.impact_type,
        dc.review_status,
+       dc.priority,
+       dc.designer_note,
        dc.resolved_by_version_id,
        rv.version_number AS resolved_by_version_number,
        dc.resolved_at,
@@ -212,6 +221,7 @@ export async function listChangesByTenant(params: {
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
        AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
        AND ($8::boolean IS NULL OR ($8 = TRUE AND dc.closed_at IS NOT NULL) OR ($8 = FALSE AND dc.closed_at IS NULL))
+       AND ($9::text IS NULL OR ($9 = 'new' AND dc.review_status = 'PENDING') OR ($9 = 'reapproval' AND dc.review_status = 'REJECTED' AND dc.closed_at IS NULL AND dc.resolved_by_version_id IS NOT NULL))
      ORDER BY ${orderBy}
      LIMIT $6 OFFSET $7`,
     [
@@ -223,6 +233,7 @@ export async function listChangesByTenant(params: {
       params.limit,
       params.offset,
       params.archived ?? null,
+      params.queue ?? null,
     ],
   );
 
@@ -232,6 +243,7 @@ export async function listChangesByTenant(params: {
 export async function countChangesByTenant(params: {
   organisationId: string;
   status?: ReviewStatus;
+  queue?: ChangeQueue;
   projectId?: string;
   department?: Department;
   q?: string;
@@ -248,7 +260,8 @@ export async function countChangesByTenant(params: {
        AND ($3::uuid IS NULL OR dc.project_id = $3)
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
        AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
-       AND ($6::boolean IS NULL OR ($6 = TRUE AND dc.closed_at IS NOT NULL) OR ($6 = FALSE AND dc.closed_at IS NULL))`,
+       AND ($6::boolean IS NULL OR ($6 = TRUE AND dc.closed_at IS NOT NULL) OR ($6 = FALSE AND dc.closed_at IS NULL))
+       AND ($7::text IS NULL OR ($7 = 'new' AND dc.review_status = 'PENDING') OR ($7 = 'reapproval' AND dc.review_status = 'REJECTED' AND dc.closed_at IS NULL AND dc.resolved_by_version_id IS NOT NULL))`,
     [
       params.organisationId,
       params.status ?? null,
@@ -256,6 +269,7 @@ export async function countChangesByTenant(params: {
       params.department ?? null,
       search,
       params.archived ?? null,
+      params.queue ?? null,
     ],
   );
   return Number(result.rows[0]?.total ?? 0);
@@ -289,6 +303,8 @@ export async function findChangeDetailByTenant(params: {
        dc.suggested_action,
        dc.impact_type,
        dc.review_status,
+       dc.priority,
+       dc.designer_note,
        dc.resolved_by_version_id,
        rv.version_number AS resolved_by_version_number,
        dc.resolved_at,
@@ -490,6 +506,8 @@ export async function linkCorrectedVersionToChange(params: {
   organisationId: string;
   changeId: string;
   versionId: string;
+  priority: number;
+  note: string | null;
   actorId: string;
 }): Promise<
   | { status: "ok" }
@@ -540,10 +558,12 @@ export async function linkCorrectedVersionToChange(params: {
     await client.query(
       `UPDATE detected_changes
        SET resolved_by_version_id = $3,
+           priority = $4,
+           designer_note = $5,
            resolved_at = NOW(),
            updated_at = NOW()
        WHERE organisation_id = $1 AND id = $2`,
-      [params.organisationId, params.changeId, params.versionId],
+      [params.organisationId, params.changeId, params.versionId, params.priority, params.note],
     );
 
     await recordAuditEvent(client, {
@@ -557,6 +577,8 @@ export async function linkCorrectedVersionToChange(params: {
         field: change.field,
         versionId: version.id,
         versionNumber: version.version_number,
+        priority: params.priority,
+        hasNote: Boolean(params.note),
       },
     });
 

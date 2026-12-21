@@ -412,15 +412,29 @@ describe("Phase 4: approvals, atomic transitions, audit log, and department feed
       .send({ comment: "nope" });
     expect(mktClose.status).toBe(403);
 
-    // Designer links corrected version to rejected change.
+    // Designer links corrected version to rejected change with P1 priority and note.
     const resolveRes = await request(app)
       .post(`/api/v1/changes/${rejectedChangeId}/resolve`)
       .set("Cookie", designer.sessionCookie)
       .set("x-csrf-token", designer.csrfToken)
-      .send({ versionId });
+      .send({ versionId, priority: 1, note: "Corrected per permit constraint." });
     expect(resolveRes.status).toBe(200);
     expect(resolveRes.body.data.resolvedByVersionId).toBe(versionId);
+    expect(resolveRes.body.data.priority).toBe(1);
+    expect(resolveRes.body.data.designerNote).toBe("Corrected per permit constraint.");
     expect(resolveRes.body.data.closedAt).toBeNull();
+
+    // Appears in Reapprovals queue (priority-sorted), not New approvals queue.
+    const reapprovalQueue = await request(app)
+      .get("/api/v1/changes?queue=reapproval&sort=priority")
+      .set("Cookie", reviewer.sessionCookie);
+    expect(reapprovalQueue.status).toBe(200);
+    expect(reapprovalQueue.body.data.map((c: { id: string }) => c.id)).toContain(rejectedChangeId);
+
+    const newQueue = await request(app)
+      .get("/api/v1/changes?queue=new")
+      .set("Cookie", reviewer.sessionCookie);
+    expect(newQueue.body.data.map((c: { id: string }) => c.id)).not.toContain(rejectedChangeId);
 
     // Appears in open rework list, not archived.
     const openList = await request(app)
