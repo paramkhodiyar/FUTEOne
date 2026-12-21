@@ -80,6 +80,12 @@ const SEED_PROJECTS: readonly SeedProject[] = [
     description: "Waterfront mixed-use brief (fictional demo dataset).",
   },
   {
+    orgSlug: "alpha",
+    name: "Orchard Terrace",
+    slug: "orchard-terrace",
+    description: "Mid-rise courtyard community with full multi-section brief (fictional).",
+  },
+  {
     orgSlug: "beta",
     name: "Maple Court",
     slug: "maple-court",
@@ -340,6 +346,7 @@ async function seed(): Promise<void> {
     const betaOrgId = orgIdBySlug.get("beta")!;
     const cedarId = projectIdByKey.get("alpha:cedar-heights")!;
     const harborId = projectIdByKey.get("alpha:harbor-pavilion")!;
+    const orchardId = projectIdByKey.get("alpha:orchard-terrace")!;
     const mapleId = projectIdByKey.get("beta:maple-court")!;
     const alphaDesignerId = userIdByEmail.get("alpha-designer@alpha.example")!;
     const alphaReviewerId = userIdByEmail.get("alpha-reviewer@alpha.example")!;
@@ -375,6 +382,30 @@ async function seed(): Promise<void> {
       versionNumber: 2,
       fileName: "alpha-harbor-pavilion-v2.txt",
       storageKey: "seed/alpha/harbor-pavilion-v2.txt",
+      uploadedById: alphaDesignerId,
+    });
+    const harborV3 = await ensureSeedVersion(client, {
+      organisationId: alphaOrgId,
+      projectId: harborId,
+      versionNumber: 3,
+      fileName: "alpha-harbor-pavilion-v3.txt",
+      storageKey: "seed/alpha/harbor-pavilion-v3.txt",
+      uploadedById: alphaDesignerId,
+    });
+    const orchardV1 = await ensureSeedVersion(client, {
+      organisationId: alphaOrgId,
+      projectId: orchardId,
+      versionNumber: 1,
+      fileName: "alpha-orchard-terrace-v1.txt",
+      storageKey: "seed/alpha/orchard-terrace-v1.txt",
+      uploadedById: alphaDesignerId,
+    });
+    const orchardV2 = await ensureSeedVersion(client, {
+      organisationId: alphaOrgId,
+      projectId: orchardId,
+      versionNumber: 2,
+      fileName: "alpha-orchard-terrace-v2.txt",
+      storageKey: "seed/alpha/orchard-terrace-v2.txt",
       uploadedById: alphaDesignerId,
     });
     await ensureSeedVersion(client, {
@@ -482,6 +513,145 @@ async function seed(): Promise<void> {
           suggestedAction: "Update buyer parking sheet and site arrival map.",
           impactType: "EXPLICIT",
           reviewStatus: "PENDING",
+        },
+      ],
+    });
+
+    await ensureSeedComparison(client, {
+      organisationId: alphaOrgId,
+      projectId: harborId,
+      projectName: "Harbor Pavilion",
+      oldVersion: harborV2,
+      newVersion: harborV3,
+      summary:
+        "Expanded Harbor Pavilion v3 brief confirms permit-compliant lounge hours and adds arrival canopy and EV charging details.",
+      designerId: alphaDesignerId,
+      reviewerId: alphaReviewerId,
+      changes: [
+        {
+          field: "Drop-off canopy",
+          oldValue: "",
+          newValue: "cantilevered anodized aluminum with recessed warm LED strips",
+          evidenceOld: "",
+          evidenceNew:
+            "Drop-off canopy: cantilevered anodized aluminum with recessed warm LED strips.",
+          departments: ["DESIGN", "MARKETING"],
+          suggestedAction: "Incorporate new canopy finish into dusk exterior renders.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "EV charging bays",
+          oldValue: "",
+          newValue: "28 dual-port chargers across levels B1 and B2",
+          evidenceOld: "",
+          evidenceNew: "EV charging bays: 28 dual-port chargers across levels B1 and B2.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction: "Highlight EV readiness in buyer brochure sustainability callouts.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+      ],
+    });
+
+    await ensureSeedComparison(client, {
+      organisationId: alphaOrgId,
+      projectId: orchardId,
+      projectName: "Orchard Terrace",
+      oldVersion: orchardV1,
+      newVersion: orchardV2,
+      summary:
+        "Seven revisions detected across facade, co-working, courtyard landscape, parking, solar, retail hours, and possession target.",
+      designerId: alphaDesignerId,
+      reviewerId: alphaReviewerId,
+      changes: [
+        {
+          field: "Exterior cladding",
+          oldValue: "textured pale sandstone with dark bronze window mullions",
+          newValue: "fluted architectural terracotta with matte charcoal window mullions",
+          evidenceOld:
+            "Exterior cladding: textured pale sandstone with dark bronze window mullions.",
+          evidenceNew:
+            "Exterior cladding: fluted architectural terracotta with matte charcoal window mullions.",
+          departments: ["DESIGN", "MARKETING"],
+          suggestedAction:
+            "Regenerate hero elevation renders and update material board swatches before print freeze.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "Co-working lounge area",
+          oldValue: "260 sqm with 28 hot desks and 3 phone booths",
+          newValue: "340 sqm with 38 hot desks and 4 acoustic phone booths",
+          evidenceOld: "Co-working lounge area: 260 sqm with 28 hot desks and 3 phone booths.",
+          evidenceNew:
+            "Co-working lounge area: 340 sqm with 38 hot desks and 4 acoustic phone booths.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction: "Update remote-work amenity highlight card and sales deck counts.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "Basement parking ratio",
+          oldValue: "1.25 bays per apartment",
+          newValue: "1.50 bays per apartment",
+          evidenceOld: "Basement parking ratio: 1.25 bays per apartment.",
+          evidenceNew: "Basement parking ratio: 1.50 bays per apartment.",
+          departments: ["SALES"],
+          suggestedAction: "Refresh pricing FAQ and buyer allocation matrix.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "Solar rooftop capacity",
+          oldValue: "90 kW grid-tied array powering common lighting",
+          newValue: "135 kW grid-tied array with battery backup for lifts",
+          evidenceOld: "Solar rooftop capacity: 90 kW grid-tied array powering common lighting.",
+          evidenceNew:
+            "Solar rooftop capacity: 135 kW grid-tied array with battery backup for lifts.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction:
+            "Add lift backup note to sustainability summary and buyer talking points.",
+          impactType: "INFERRED",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "Possession target",
+          oldValue: "Q2 2029",
+          newValue: "Q3 2029",
+          evidenceOld: "Possession target: Q2 2029.",
+          evidenceNew: "Possession target: Q3 2029.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction:
+            "Likely shifts payment milestone schedule and buyer handover notices by one quarter.",
+          impactType: "INFERRED",
+          reviewStatus: "PENDING",
+        },
+        {
+          field: "Central courtyard water feature",
+          oldValue: "stepped granite reflecting basin",
+          newValue: "shallow terraced bio-pond with native lilies",
+          evidenceOld: "Central courtyard water feature: stepped granite reflecting basin.",
+          evidenceNew:
+            "Central courtyard water feature: shallow terraced bio-pond with native lilies.",
+          departments: ["DESIGN", "MARKETING"],
+          suggestedAction: "Replace courtyard aerial visual in launch brochure.",
+          impactType: "EXPLICIT",
+          reviewStatus: "APPROVED",
+          decisionComment: "Approved — aligns with updated landscape drainage strategy.",
+        },
+        {
+          field: "Ground-floor retail hours",
+          oldValue: "8 AM to 9 PM daily",
+          newValue: "7 AM to 11 PM daily",
+          evidenceOld: "Ground-floor retail hours: 8 AM to 9 PM daily.",
+          evidenceNew: "Ground-floor retail hours: 7 AM to 11 PM daily.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction: "Do not advertise extended hours until residential noise study closes.",
+          impactType: "INFERRED",
+          reviewStatus: "REJECTED",
+          decisionComment:
+            "Conflicts with quiet-hours covenant for ground-floor duplexes — keep 9 PM close.",
         },
       ],
     });
