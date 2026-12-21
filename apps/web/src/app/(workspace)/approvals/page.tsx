@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChangeListItem, ProjectSummary } from "@futeone/contracts";
-import { CheckSquare, RefreshCw, ShieldAlert } from "lucide-react";
+import { CheckSquare, FileDiff, History, RefreshCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
@@ -186,54 +186,57 @@ export default function ApprovalsPage() {
         <>
           <div className="flex flex-col gap-5">
             {changes.map((change) => (
-              <div key={change.id} className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-text-secondary">
-                  <span>
-                    Project: <strong className="text-text-primary">{change.projectName}</strong> · v
-                    {change.oldVersionNumber} → v{change.newVersionNumber}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <Link
-                      href={`/comparisons/${change.comparisonId}`}
-                      className="underline-offset-2 hover:text-text-primary hover:underline"
-                    >
-                      Source comparison
-                    </Link>
-                    <Link
-                      href={`/changes/${change.id}`}
-                      className="underline-offset-2 hover:text-text-primary hover:underline"
-                    >
-                      Details &amp; history
-                    </Link>
-                  </div>
-                </div>
-
-                <DetectedChangeCard
-                  change={change}
-                  oldVersionLabel={`v${change.oldVersionNumber}`}
-                  newVersionLabel={`v${change.newVersionNumber}`}
-                  actionSlot={
-                    <ChangeDecisionActions
-                      changeId={change.id}
-                      fieldLabel={change.field}
-                      reviewStatus={change.reviewStatus}
-                      onDecided={(updated) => {
-                        const isApproved = updated.reviewStatus === "APPROVED";
-                        setSuccessDialog({
-                          open: true,
-                          variant: isApproved ? "approved" : "rejected",
-                          title: isApproved ? "Change approved" : "Change rejected",
-                          description: isApproved
-                            ? `"${updated.field}" is now published and affected teams have been notified.`
-                            : `Your feedback on "${updated.field}" has been sent to the Designer.`,
-                        });
-                        setChanges((prev) => prev.filter((item) => item.id !== updated.id));
-                        setTotalCount((prev) => Math.max(0, prev - 1));
-                      }}
-                    />
-                  }
-                />
-              </div>
+              <DetectedChangeCard
+                key={change.id}
+                change={change}
+                oldVersionLabel={`v${change.oldVersionNumber}`}
+                newVersionLabel={`v${change.newVersionNumber}`}
+                eyebrow={
+                  <>
+                    <span className="font-medium text-text-primary">{change.projectName}</span>
+                    <span>·</span>
+                    <span>
+                      v{change.oldVersionNumber} → v{change.newVersionNumber}
+                    </span>
+                  </>
+                }
+                secondaryActions={
+                  <>
+                    <Button asChild variant="outline" size="sm" className="h-8 bg-surface text-xs">
+                      <Link href={`/comparisons/${change.comparisonId}`}>
+                        <FileDiff className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
+                        Source comparison
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="h-8 bg-surface text-xs">
+                      <Link href={`/changes/${change.id}`}>
+                        <History className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                        Details &amp; history
+                      </Link>
+                    </Button>
+                  </>
+                }
+                actionSlot={
+                  <ChangeDecisionActions
+                    changeId={change.id}
+                    fieldLabel={change.field}
+                    reviewStatus={change.reviewStatus}
+                    onDecided={(updated) => {
+                      const isApproved = updated.reviewStatus === "APPROVED";
+                      setSuccessDialog({
+                        open: true,
+                        variant: isApproved ? "approved" : "rejected",
+                        title: isApproved ? "Change approved" : "Change rejected",
+                        description: isApproved
+                          ? `"${updated.field}" is now published and affected teams have been notified.`
+                          : `Your feedback on "${updated.field}" has been sent to the Designer.`,
+                      });
+                      setChanges((prev) => prev.filter((item) => item.id !== updated.id));
+                      setTotalCount((prev) => Math.max(0, prev - 1));
+                    }}
+                  />
+                }
+              />
             ))}
           </div>
 

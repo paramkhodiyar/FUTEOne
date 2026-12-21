@@ -20,6 +20,8 @@ export interface DetectedChangeCardProps {
   change: DetectedChangeRecord;
   oldVersionLabel: string;
   newVersionLabel: string;
+  eyebrow?: ReactNode;
+  secondaryActions?: ReactNode;
   actionSlot?: ReactNode;
 }
 
@@ -27,11 +29,18 @@ export function DetectedChangeCard({
   change,
   oldVersionLabel,
   newVersionLabel,
+  eyebrow,
+  secondaryActions,
   actionSlot,
 }: DetectedChangeCardProps) {
   return (
     <Card className="min-w-0">
       <CardHeader className="border-b border-border pb-3">
+        {eyebrow ? (
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+            {eyebrow}
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <CardTitle className="text-base">{change.field}</CardTitle>
@@ -126,13 +135,18 @@ export function DetectedChangeCard({
         </div>
       </CardContent>
 
-      <CardFooter className="flex-wrap border-t border-border pt-3">
-        <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
-          <CheckCircle2 className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
-          {change.evidenceVerified
-            ? "Source evidence verified against brief text"
-            : "Unverified evidence"}
-        </span>
+      <CardFooter className="flex-col items-stretch justify-between gap-3 border-t border-border bg-canvas/40 pt-3 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+            <CheckCircle2 className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
+            {change.evidenceVerified ? "Source evidence verified" : "Unverified evidence"}
+          </span>
+          {secondaryActions ? (
+            <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-border sm:pl-2.5">
+              {secondaryActions}
+            </div>
+          ) : null}
+        </div>
         {actionSlot ? <div className="flex flex-wrap items-center gap-2">{actionSlot}</div> : null}
       </CardFooter>
     </Card>

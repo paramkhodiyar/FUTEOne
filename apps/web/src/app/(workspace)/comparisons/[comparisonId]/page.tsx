@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Clock,
   FileDiff,
+  History,
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
@@ -293,40 +294,43 @@ export default function ComparisonDetailPage() {
                 change={change}
                 oldVersionLabel={oldLabel}
                 newVersionLabel={newLabel}
+                secondaryActions={
+                  <Button asChild variant="outline" size="sm" className="h-8 bg-surface text-xs">
+                    <Link href={`/changes/${change.id}`}>
+                      <History className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                      Details &amp; history
+                    </Link>
+                  </Button>
+                }
                 actionSlot={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href={`/changes/${change.id}`}>Details</Link>
-                    </Button>
-                    <ChangeDecisionActions
-                      changeId={change.id}
-                      fieldLabel={change.field}
-                      reviewStatus={change.reviewStatus}
-                      onDecided={(updated) => {
-                        const isApproved = updated.reviewStatus === "APPROVED";
-                        setSuccessDialog({
-                          open: true,
-                          variant: isApproved ? "approved" : "rejected",
-                          title: isApproved ? "Change approved" : "Change rejected",
-                          description: isApproved
-                            ? `"${updated.field}" is now published and affected teams have been notified.`
-                            : `Your feedback on "${updated.field}" has been sent to the Designer.`,
-                        });
-                        setComparison((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                changes: prev.changes.map((item) =>
-                                  item.id === updated.id
-                                    ? { ...item, reviewStatus: updated.reviewStatus }
-                                    : item,
-                                ),
-                              }
-                            : prev,
-                        );
-                      }}
-                    />
-                  </div>
+                  <ChangeDecisionActions
+                    changeId={change.id}
+                    fieldLabel={change.field}
+                    reviewStatus={change.reviewStatus}
+                    onDecided={(updated) => {
+                      const isApproved = updated.reviewStatus === "APPROVED";
+                      setSuccessDialog({
+                        open: true,
+                        variant: isApproved ? "approved" : "rejected",
+                        title: isApproved ? "Change approved" : "Change rejected",
+                        description: isApproved
+                          ? `"${updated.field}" is now published and affected teams have been notified.`
+                          : `Your feedback on "${updated.field}" has been sent to the Designer.`,
+                      });
+                      setComparison((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              changes: prev.changes.map((item) =>
+                                item.id === updated.id
+                                  ? { ...item, reviewStatus: updated.reviewStatus }
+                                  : item,
+                              ),
+                            }
+                          : prev,
+                      );
+                    }}
+                  />
                 }
               />
             ))}
