@@ -9,7 +9,6 @@ dotenv.config({ path: path.resolve(__dirname, "../../../../.env"), quiet: true }
 
 const booleanString = z
   .enum(["true", "false"])
-  .default("false")
   .transform((value) => value === "true");
 
 const rawEnvSchema = z.object({
@@ -17,7 +16,7 @@ const rawEnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
-  TRUST_PROXY: booleanString,
+  TRUST_PROXY: booleanString.default("false"),
   DATABASE_URL: z
     .string({ required_error: "DATABASE_URL is required" })
     .min(1, "DATABASE_URL cannot be empty")
@@ -26,7 +25,17 @@ const rawEnvSchema = z.object({
       "DATABASE_URL must start with postgres:// or postgresql://",
     ),
   PG_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
-  PG_SSL: booleanString,
+  PG_SSL: booleanString.default("false"),
+  COOKIE_SECURE: booleanString.optional(),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  SESSION_COOKIE_NAME: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{3,40}$/)
+    .default("briefline_session"),
+  CSRF_COOKIE_NAME: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{3,40}$/)
+    .default("briefline_csrf"),
 });
 
 export interface AppEnv {
@@ -39,6 +48,10 @@ export interface AppEnv {
   readonly databaseUrl: string;
   readonly pgPoolMax: number;
   readonly pgSsl: boolean;
+  readonly cookieSecure: boolean;
+  readonly sessionTtlHours: number;
+  readonly sessionCookieName: string;
+  readonly csrfCookieName: string;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -53,13 +66,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   }
 
   const data = parsed.data;
+  const isProduction = data.NODE_ENV === "production";
   const allowedOrigins = data.ALLOWED_ORIGINS.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
 
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
-    isProduction: data.NODE_ENV === "production",
+    isProduction,
     logLevel: data.LOG_LEVEL,
     apiPort: data.API_PORT,
     allowedOrigins: Object.freeze(allowedOrigins),
@@ -67,6 +81,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     databaseUrl: data.DATABASE_URL,
     pgPoolMax: data.PG_POOL_MAX,
     pgSsl: data.PG_SSL,
+    // Default Secure cookies to true in production and false for local http dev/test.
+    cookieSecure: data.COOKIE_SECURE ?? isProduction,
+    sessionTtlHours: data.SESSION_TTL_HOURS,
+    sessionCookieName: data.SESSION_COOKIE_NAME,
+    csrfCookieName: data.CSRF_COOKIE_NAME,
   });
 }
 
@@ -77,4 +96,8 @@ export function getEnv(): AppEnv {
     cachedEnv = loadEnv();
   }
   return cachedEnv;
+}
+
+export function resetEnvCacheForTest(): void {
+  cachedEnv = null;
 }
