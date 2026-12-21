@@ -81,7 +81,7 @@ export interface AppEnv {
 }
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-const GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b";
 const OPENAI_DEFAULT_MODEL = "gpt-4o-mini";
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {

@@ -44,7 +44,7 @@ describe("loadEnv", () => {
     });
     expect(groqConfig.aiProvider).toBe("groq");
     expect(groqConfig.aiBaseUrl).toBe("https://api.groq.com/openai/v1");
-    expect(groqConfig.aiModel).toBe("llama-3.3-70b-versatile");
+    expect(groqConfig.aiModel).toBe("openai/gpt-oss-120b");
 
     const customConfig = loadEnv({
       NODE_ENV: "test",
