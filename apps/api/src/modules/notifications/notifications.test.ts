@@ -221,6 +221,13 @@ describe("Phase 5: transactional notifications, read state, and dashboard KPIs",
       .set("Cookie", marketing.sessionCookie);
     expect(marketingAfterReject.body.data).toHaveLength(0);
 
+    const designerAfterReject = await request(app)
+      .get("/api/v1/notifications")
+      .set("Cookie", designer.sessionCookie);
+    expect(designerAfterReject.body.data).toHaveLength(1);
+    expect(designerAfterReject.body.data[0].type).toBe("CHANGE_REJECTED");
+    expect(designerAfterReject.body.data[0].body).toContain("Not moving the opening date.");
+
     const approveRes = await request(app)
       .post(`/api/v1/changes/${approveChangeId}/approve`)
       .set("Cookie", reviewer.sessionCookie)
@@ -240,7 +247,8 @@ describe("Phase 5: transactional notifications, read state, and dashboard KPIs",
     const designerInbox = await request(app)
       .get("/api/v1/notifications")
       .set("Cookie", designer.sessionCookie);
-    expect(designerInbox.body.data).toHaveLength(0);
+    expect(designerInbox.body.data).toHaveLength(1);
+    expect(designerInbox.body.data[0].type).toBe("CHANGE_REJECTED");
 
     const betaInbox = await request(app)
       .get("/api/v1/notifications")
