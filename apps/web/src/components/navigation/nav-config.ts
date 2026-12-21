@@ -1,5 +1,4 @@
 import {
-  Bell,
   CheckSquare,
   FileDiff,
   FolderKanban,
@@ -19,8 +18,7 @@ export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", href: "/overview", icon: LayoutDashboard, primaryMobile: true },
   { label: "Projects", href: "/projects", icon: FolderKanban, primaryMobile: true },
   { label: "Changes", href: "/changes", icon: FileDiff, primaryMobile: true },
-  { label: "Alerts", href: "/notifications", icon: Bell, primaryMobile: true },
-  { label: "Approvals", href: "/approvals", icon: CheckSquare },
+  { label: "Approvals", href: "/approvals", icon: CheckSquare, primaryMobile: true },
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;
 

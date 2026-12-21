@@ -15,6 +15,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
+import { AnalysisProgressDialog } from "@/components/comparison/analysis-progress-dialog";
 import { DetectedChangeCard } from "@/components/comparison/detected-change-card";
 import { DiffViewer } from "@/components/comparison/diff-viewer";
 import { ManualChangeForm } from "@/components/comparison/manual-change-form";
@@ -369,6 +370,8 @@ export default function ComparisonDetailPage() {
           }}
         />
       </section>
+      <AnalysisProgressDialog open={retrying} versionLabel={`${oldLabel} → ${newLabel}`} />
+
       <SuccessDialog
         open={successDialog.open}
         variant={successDialog.variant}

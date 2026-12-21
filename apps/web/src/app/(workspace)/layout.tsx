@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
+import { NotificationBell } from "@/components/navigation/notification-bell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,6 +92,12 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       unreadCount={unreadCount}
       topbarRightSlot={
         <>
+          <NotificationBell
+            unreadCount={unreadCount}
+            onUpdated={() => {
+              void loadUnreadCount();
+            }}
+          />
           <Badge variant="neutral" className="hidden sm:inline-flex">
             {roleLabel}
           </Badge>

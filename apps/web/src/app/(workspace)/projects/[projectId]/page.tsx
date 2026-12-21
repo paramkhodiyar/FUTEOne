@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AnalysisProgressDialog } from "@/components/comparison/analysis-progress-dialog";
 import { DocumentComparisonPreview } from "@/components/documents/document-comparison-preview";
 import { UploadDropzone } from "@/components/documents/upload-dropzone";
 import { formatBytes } from "@/components/documents/version-preview-pane";
@@ -370,6 +371,14 @@ export default function ProjectDetailPage() {
           )}
         </CardContent>
       </Card>
+      <AnalysisProgressDialog
+        open={comparing}
+        versionLabel={
+          previewOld && previewNew
+            ? `v${previewOld.versionNumber} → v${previewNew.versionNumber}`
+            : "latest versions"
+        }
+      />
     </div>
   );
 }

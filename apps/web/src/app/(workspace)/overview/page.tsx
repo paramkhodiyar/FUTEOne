@@ -71,46 +71,29 @@ export default function OverviewPage() {
         title={`${getGreeting()}, ${session?.user.displayName ?? "there"}`}
         description={subtitle}
         actions={
-          <>
-            {canApprove ? (
-              <Button asChild size="sm">
-                <Link href="/approvals">
-                  <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                  Review pending
-                  {summary?.kpis.pendingReviewCount ? ` (${summary.kpis.pendingReviewCount})` : ""}
-                </Link>
-              </Button>
-            ) : canUpload && firstProjectId ? (
-              <Button asChild size="sm">
-                <Link href={`/projects/${firstProjectId}`}>
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  Upload revision
-                </Link>
-              </Button>
-            ) : (
-              <Button asChild size="sm">
-                <Link href="/changes">
-                  <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
-                  View updates
-                </Link>
-              </Button>
-            )}
-
-            <Button asChild variant="outline" size="sm">
-              <Link href="/projects">
-                <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
-                Projects
+          canApprove ? (
+            <Button asChild size="sm">
+              <Link href="/approvals">
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Review pending
+                {summary?.kpis.pendingReviewCount ? ` (${summary.kpis.pendingReviewCount})` : ""}
               </Link>
             </Button>
-
-            <Button asChild variant="outline" size="sm">
-              <Link href="/notifications">
-                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
-                Alerts
-                {summary?.kpis.unreadAlertCount ? ` (${summary.kpis.unreadAlertCount})` : ""}
+          ) : canUpload && firstProjectId ? (
+            <Button asChild size="sm">
+              <Link href={`/projects/${firstProjectId}`}>
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                Upload revision
               </Link>
             </Button>
-          </>
+          ) : (
+            <Button asChild size="sm">
+              <Link href="/changes">
+                <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
+                View updates
+              </Link>
+            </Button>
+          )
         }
       />
 
