@@ -3,10 +3,10 @@ import {
   type ApiErrorCode,
   type ApiErrorDetail,
   type ApiSuccessResponse,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace(/\/$/, "");
-const CSRF_COOKIE_NAME = process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "briefline_csrf";
+const CSRF_COOKIE_NAME = process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "futeone_csrf";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function readCookie(name: string): string | null {

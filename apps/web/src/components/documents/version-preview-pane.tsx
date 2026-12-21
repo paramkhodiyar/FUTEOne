@@ -1,4 +1,4 @@
-import type { DocumentVersionDetail } from "@briefline/contracts";
+import type { DocumentVersionDetail } from "@futeone/contracts";
 import { FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

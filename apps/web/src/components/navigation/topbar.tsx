@@ -14,10 +14,10 @@ export function Topbar({ orgName = "Workspace", contextLabel, rightSlot }: Topba
           aria-hidden="true"
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sage-strong text-xs font-semibold text-white md:hidden"
         >
-          B
+          F
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-text-primary md:hidden">Briefline</p>
+          <p className="truncate text-sm font-semibold text-text-primary md:hidden">FuteOne</p>
           <p className="truncate text-xs text-text-secondary md:text-sm md:font-medium md:text-text-primary">
             {orgName}
             {contextLabel ? (

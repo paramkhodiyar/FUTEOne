@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProjectSummary } from "@briefline/contracts";
+import type { ProjectSummary } from "@futeone/contracts";
 import { ArrowRight, FolderKanban } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";

@@ -6,7 +6,7 @@ import type {
   DocumentVersionDetail,
   DocumentVersionSummary,
   ProjectSummary,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { ArrowLeft, ArrowRight, FileDiff, FileText, History } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";

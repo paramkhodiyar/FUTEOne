@@ -1,6 +1,6 @@
 "use client";
 
-import type { AuthSessionInfo } from "@briefline/contracts";
+import type { AuthSessionInfo } from "@futeone/contracts";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -63,12 +63,12 @@ export default function LoginPage() {
               aria-hidden="true"
               className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sage-strong text-xs font-semibold text-white"
             >
-              B
+              F
             </span>
-            <span className="text-sm font-semibold text-text-primary">Briefline</span>
+            <span className="text-sm font-semibold text-text-primary">FuteOne</span>
           </div>
           <CardTitle>Sign in</CardTitle>
-          <CardDescription>Access your organisation&apos;s Project Change Desk.</CardDescription>
+          <CardDescription>Access your organisation&apos;s FuteOne workspace.</CardDescription>
         </CardHeader>
 
         <form onSubmit={handleSubmit} noValidate>

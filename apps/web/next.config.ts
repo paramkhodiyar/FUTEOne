@@ -5,7 +5,7 @@ const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@briefline/contracts"],
+  transpilePackages: ["@futeone/contracts"],
   async rewrites() {
     // Proxy browser `/api/v1/*` requests to Express so session cookies stay same-origin.
     return [

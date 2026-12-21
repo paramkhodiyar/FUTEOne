@@ -1,4 +1,4 @@
-import type { DetectedChangeRecord } from "@briefline/contracts";
+import type { DetectedChangeRecord } from "@futeone/contracts";
 import { ArrowRight, CheckCircle2, Clock, Sparkles, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";

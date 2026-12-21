@@ -6,7 +6,7 @@ import type {
   Department,
   DiffLine,
   ImpactType,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { Plus, Trash2, Wand2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";

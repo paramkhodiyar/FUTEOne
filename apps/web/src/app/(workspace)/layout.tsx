@@ -58,7 +58,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
     <AppShell
       orgName={session.organisation.name}
-      contextLabel="Project Change Desk"
+      contextLabel="Change Management"
       topbarRightSlot={
         <>
           <Badge variant="neutral" className="hidden sm:inline-flex">

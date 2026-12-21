@@ -1,6 +1,6 @@
 "use client";
 
-import type { AiDetectedChange, ComparisonDetail } from "@briefline/contracts";
+import type { AiDetectedChange, ComparisonDetail } from "@futeone/contracts";
 import {
   AlertCircle,
   ArrowLeft,

@@ -1,6 +1,6 @@
 "use client";
 
-import type { AiStatus, HealthStatus } from "@briefline/contracts";
+import type { AiStatus, HealthStatus } from "@futeone/contracts";
 import { CheckCircle2, FolderKanban, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -36,7 +36,7 @@ export default function OverviewPage() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Could not reach the Briefline API service.";
+        err instanceof Error ? err.message : "Could not reach the FuteOne API service.";
       setError(message);
       setHealth(null);
       if (showToast) {
@@ -59,7 +59,7 @@ export default function OverviewPage() {
         description={
           session
             ? `Signed in as ${session.user.displayName} (${session.user.role.toLowerCase()}).`
-            : "Your Briefline workspace."
+            : "Your FuteOne workspace."
         }
         actions={
           <>

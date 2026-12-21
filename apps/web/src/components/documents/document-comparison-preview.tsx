@@ -1,6 +1,6 @@
 "use client";
 
-import type { DocumentVersionDetail } from "@briefline/contracts";
+import type { DocumentVersionDetail } from "@futeone/contracts";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { VersionPreviewPane } from "./version-preview-pane";

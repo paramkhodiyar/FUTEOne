@@ -13,8 +13,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Briefline — Project Change Intelligence",
-    template: "%s · Briefline",
+    default: "FuteOne — Project Change Intelligence",
+    template: "%s · FuteOne",
   },
   description: "Every change, clearly traced. Multi-tenant project brief change management.",
 };

@@ -25,11 +25,11 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
           aria-hidden="true"
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sage-strong text-xs font-semibold tracking-tight text-white"
         >
-          B
+          F
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold leading-tight text-text-primary">
-            Briefline
+            FuteOne
           </p>
           <p className="truncate text-xs text-text-secondary">{orgName}</p>
         </div>

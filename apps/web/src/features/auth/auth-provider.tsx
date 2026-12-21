@@ -1,6 +1,6 @@
 "use client";
 
-import type { AuthSessionInfo, Permission } from "@briefline/contracts";
+import type { AuthSessionInfo, Permission } from "@futeone/contracts";
 import {
   createContext,
   useCallback,
