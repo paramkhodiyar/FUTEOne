@@ -5,7 +5,6 @@ import { z } from "zod";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../../../");
-// Load repo-root `.env` when present without overriding existing process env vars.
 dotenv.config({ path: path.join(REPO_ROOT, ".env"), quiet: true });
 
 const booleanString = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -43,10 +42,19 @@ const rawEnvSchema = z.object({
     .max(20 * 1024 * 1024)
     .default(5 * 1024 * 1024),
   MAX_EXTRACTED_TEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(100_000),
+  AI_PROVIDER: z.enum(["groq", "openai", "custom"]).optional(),
+  AI_API_KEY: z.string().trim().min(1).optional(),
+  AI_BASE_URL: z.string().url().optional(),
+  AI_MODEL: z.string().trim().min(1).optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).optional(),
+  GROQ_API_KEY: z.string().trim().min(1).optional(),
+  GROQ_MODEL: z.string().trim().min(1).optional(),
   OPENAI_API_KEY: z.string().trim().min(1).optional(),
-  OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
-  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(20_000),
+  OPENAI_MODEL: z.string().trim().min(1).optional(),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).optional(),
 });
+
+export type AiProvider = "groq" | "openai" | "custom";
 
 export interface AppEnv {
   readonly nodeEnv: "development" | "test" | "production";
@@ -65,16 +73,21 @@ export interface AppEnv {
   readonly storageDir: string;
   readonly maxUploadBytes: number;
   readonly maxExtractedTextChars: number;
-  readonly openaiApiKey: string | undefined;
-  readonly openaiModel: string;
-  readonly openaiTimeoutMs: number;
+  readonly aiProvider: AiProvider | undefined;
+  readonly aiApiKey: string | undefined;
+  readonly aiBaseUrl: string | undefined;
+  readonly aiModel: string;
+  readonly aiTimeoutMs: number;
 }
+
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+const GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const OPENAI_DEFAULT_MODEL = "gpt-4o-mini";
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const parsed = rawEnvSchema.safeParse(source);
 
   if (!parsed.success) {
-    // Report only field names and schema messages — never print raw env values.
     const issues = parsed.error.issues
       .map((issue) => `  - ${issue.path.join(".") || "env"}: ${issue.message}`)
       .join("\n");
@@ -90,6 +103,36 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     ? data.STORAGE_DIR
     : path.resolve(REPO_ROOT, data.STORAGE_DIR);
 
+  let aiProvider: AiProvider | undefined = data.AI_PROVIDER;
+  if (!aiProvider) {
+    if (data.GROQ_API_KEY) {
+      aiProvider = "groq";
+    } else if (data.OPENAI_API_KEY) {
+      aiProvider = "openai";
+    } else if (data.AI_API_KEY && data.AI_BASE_URL) {
+      aiProvider = "custom";
+    }
+  }
+
+  const aiApiKey =
+    data.AI_API_KEY ??
+    (aiProvider === "groq"
+      ? data.GROQ_API_KEY
+      : aiProvider === "openai"
+        ? data.OPENAI_API_KEY
+        : data.GROQ_API_KEY ?? data.OPENAI_API_KEY);
+
+  const aiBaseUrl =
+    data.AI_BASE_URL ?? (aiProvider === "groq" ? GROQ_BASE_URL : undefined);
+
+  const aiModel =
+    data.AI_MODEL ??
+    (aiProvider === "groq"
+      ? (data.GROQ_MODEL ?? GROQ_DEFAULT_MODEL)
+      : (data.OPENAI_MODEL ?? OPENAI_DEFAULT_MODEL));
+
+  const aiTimeoutMs = data.AI_TIMEOUT_MS ?? data.OPENAI_TIMEOUT_MS ?? 20_000;
+
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
     isProduction,
@@ -100,7 +143,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     databaseUrl: data.DATABASE_URL,
     pgPoolMax: data.PG_POOL_MAX,
     pgSsl: data.PG_SSL,
-    // Default Secure cookies to true in production and false for local http dev/test.
     cookieSecure: data.COOKIE_SECURE ?? isProduction,
     sessionTtlHours: data.SESSION_TTL_HOURS,
     sessionCookieName: data.SESSION_COOKIE_NAME,
@@ -108,9 +150,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     storageDir,
     maxUploadBytes: data.MAX_UPLOAD_BYTES,
     maxExtractedTextChars: data.MAX_EXTRACTED_TEXT_CHARS,
-    openaiApiKey: data.OPENAI_API_KEY,
-    openaiModel: data.OPENAI_MODEL,
-    openaiTimeoutMs: data.OPENAI_TIMEOUT_MS,
+    aiProvider,
+    aiApiKey,
+    aiBaseUrl,
+    aiModel,
+    aiTimeoutMs,
   });
 }
 

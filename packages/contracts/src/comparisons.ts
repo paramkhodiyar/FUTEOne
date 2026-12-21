@@ -114,7 +114,24 @@ export const comparisonDetailSchema = comparisonSummarySchema.extend({
 
 export type ComparisonDetail = z.infer<typeof comparisonDetailSchema>;
 
+export const manualChangesSubmissionSchema = z.object({
+  summary: z.string().trim().min(1).max(600).optional(),
+  changes: z.array(aiDetectedChangeSchema).min(1).max(50),
+});
+
+export type ManualChangesSubmission = z.infer<typeof manualChangesSubmissionSchema>;
+
+export const aiStatusSchema = z.object({
+  configured: z.boolean(),
+  provider: z.enum(["groq", "openai", "custom"]).nullable(),
+  model: z.string().nullable(),
+  manualFallbackAvailable: z.literal(true),
+});
+
+export type AiStatus = z.infer<typeof aiStatusSchema>;
+
 export const comparisonListResponseSchema = createApiSuccessSchema(
   z.array(comparisonSummarySchema),
 );
 export const comparisonDetailResponseSchema = createApiSuccessSchema(comparisonDetailSchema);
+export const aiStatusResponseSchema = createApiSuccessSchema(aiStatusSchema);
