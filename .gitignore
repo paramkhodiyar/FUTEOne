@@ -2,30 +2,42 @@
 node_modules/
 .pnpm-store/
 
-# Environment and secrets (never commit real env files)
+# Environment and secrets (never commit real env files or keys)
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.cert
+*.crt
+secrets/
 
-# Build outputs
+# Build outputs & generated files
 dist/
 build/
 .next/
 out/
+.turbo/
+.vercel/
 *.tsbuildinfo
+next-env.d.ts
 
-# Logs
+# Logs & process files
 logs/
 *.log
+*.pid
 npm-debug.log*
 pnpm-debug.log*
+yarn-error.log*
 
 # Runtime storage & temporary uploads (private docs must never be committed)
 storage/
 tmp/
 uploads/
 *.sqlite
+*.sqlite-journal
 *.db
+*.db-journal
 
 # Testing & coverage
 coverage/
@@ -35,6 +47,8 @@ playwright-report/
 # OS & editor
 .DS_Store
 Thumbs.db
+*.swp
+*.swo
 .vscode/
 !.vscode/extensions.json
 .idea/
