@@ -54,3 +54,95 @@
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
+@keyframes futeone-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes futeone-float-alt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, 8px, 0);
+  }
+}
+
+@keyframes futeone-trace {
+  0% {
+    stroke-dashoffset: 420;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes futeone-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes futeone-pulse-soft {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.18);
+  }
+}
+
+.animate-futeone-float-slow {
+  animation: futeone-float-slow 11s ease-in-out infinite;
+}
+
+.animate-futeone-float-alt {
+  animation: futeone-float-alt 14s ease-in-out infinite;
+}
+
+.animate-futeone-trace {
+  stroke-dasharray: 420;
+  animation: futeone-trace 7s ease-in-out infinite alternate;
+}
+
+.animate-futeone-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: futeone-orbit 48s linear infinite;
+}
+
+.animate-futeone-orbit-reverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: futeone-orbit 64s linear infinite reverse;
+}
+
+.animate-futeone-pulse-soft {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: futeone-pulse-soft 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-futeone-float-slow,
+  .animate-futeone-float-alt,
+  .animate-futeone-trace,
+  .animate-futeone-orbit,
+  .animate-futeone-orbit-reverse,
+  .animate-futeone-pulse-soft {
+    animation: none;
+  }
+}

@@ -2,10 +2,10 @@
 
 import type { AuthSessionInfo, DemoAccount } from "@futeone/contracts";
 import { KeyRound, LogIn } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { LoginBrandPanel } from "@/components/auth/login-brand-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,46 +100,7 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-screen bg-canvas lg:grid-cols-2">
-      <section
-        aria-label="Futé Services brand visual"
-        className="relative hidden overflow-hidden bg-[#1D201C] lg:flex lg:flex-col lg:justify-between lg:p-12"
-      >
-        <Image
-          src="/images/login-geometry.jpg"
-          alt="Dark modernist architectural geometric shapes"
-          fill
-          priority
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          className="object-cover object-center opacity-75"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#161915]/90 via-[#1D201C]/45 to-[#161915]/70"
-        />
-
-        <div className="relative z-10 flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-sage text-sm font-semibold text-[#1D201C]"
-          >
-            F
-          </span>
-          <span className="text-sm font-semibold tracking-wide text-white/95">FuteOne</span>
-        </div>
-
-        <div className="relative z-10 max-w-md space-y-3">
-          <p className="text-xs font-medium uppercase tracking-[0.22em] text-sage-soft/80">
-            Document Change Intelligence
-          </p>
-          <h1 className="text-4xl font-semibold tracking-tight text-white">Futé Services</h1>
-          <p className="text-sm leading-relaxed text-white/75">
-            Every project brief revision traced with verifiable evidence, tenant isolation, and
-            human approval before downstream release.
-          </p>
-        </div>
-
-        <p className="relative z-10 text-xs text-white/55">Every change, clearly traced.</p>
-      </section>
+      <LoginBrandPanel />
 
       <section className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">
         <div className="mb-6 flex w-full max-w-md items-center justify-between lg:hidden">
