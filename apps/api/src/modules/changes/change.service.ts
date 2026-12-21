@@ -80,6 +80,52 @@ export async function getAuthorizedChanges(params: {
   return items;
 }
 
+const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
+
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  const safe = CSV_FORMULA_PREFIX.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function formatChangesCsv(items: ChangeListItem[]): string {
+  const headers = [
+    "Project",
+    "From Version",
+    "To Version",
+    "Field",
+    "Kind",
+    "Previous Value",
+    "New Value",
+    "Impact Type",
+    "Affected Departments",
+    "Review Status",
+    "Suggested Action",
+    "Latest Decision By",
+    "Latest Decision Comment",
+    "Created At",
+  ];
+
+  const rows = items.map((item) => [
+    item.projectName,
+    `v${item.oldVersionNumber}`,
+    `v${item.newVersionNumber}`,
+    item.field,
+    item.changeKind,
+    item.oldValue ?? "",
+    item.newValue ?? "",
+    item.impactType,
+    item.affectedDepartments.join("; "),
+    item.reviewStatus,
+    item.suggestedAction,
+    item.latestDecision?.reviewerName ?? "",
+    item.latestDecision?.comment ?? "",
+    item.createdAt,
+  ]);
+
+  return [headers, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+}
+
 export async function getAuthorizedChangeDetail(params: {
   organisationId: string;
   role: UserRole;

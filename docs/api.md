@@ -24,7 +24,7 @@ State-changing authenticated endpoints require the `x-csrf-token` header matchin
 | `GET` | `/projects/:projectId/versions` | `project:read` | Immutable version history |
 | `GET` | `/projects/:projectId/versions/:versionId` | `project:read` | Extracted text & metadata for a version |
 | `GET` | `/projects/:projectId/versions/:versionId/download` | `project:read` | Download original `.txt`/`.pdf` file (`attachment`, `nosniff`) |
-| `POST` | `/projects/:projectId/versions` | `document:upload` + CSRF | Multipart TXT/PDF upload (creates next version) |
+| `POST` | `/projects/:projectId/versions` | `document:upload` + CSRF | Multipart TXT/PDF/DOCX upload (creates next version) |
 | `GET` | `/ai/status` | Session | Safe AI provider status & manual fallback flag |
 | `POST` | `/comparisons` | `comparison:create` + CSRF | Idempotent deterministic diff + AI comparison |
 | `POST` | `/comparisons/:comparisonId/retry` | `comparison:create` + CSRF | Retry failed/pending AI analysis |
@@ -32,6 +32,7 @@ State-changing authenticated endpoints require the `x-csrf-token` header matchin
 | `GET` | `/comparisons/:comparisonId` | `project:read` | Comparison diff & authorized changes |
 | `GET` | `/projects/:projectId/comparisons` | `project:read` | Comparisons for a project |
 | `GET` | `/changes` | `change:read_approved` | Filterable, searchable, paginated changes |
+| `GET` | `/changes/export` | `change:read_approved` | Formula-safe CSV export of filtered authorized changes |
 | `GET` | `/changes/:changeId` | `change:read_approved` | Change detail + append-only decision history |
 | `POST` | `/changes/:changeId/approve` | `change:approve` + CSRF | Atomic approve (optional note unless org requires it) |
 | `POST` | `/changes/:changeId/reject` | `change:reject` + CSRF | Atomic reject (required comment, notifies Designer) |

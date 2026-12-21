@@ -12,6 +12,7 @@ import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { approvalRateLimiter } from "../../middleware/rate-limit.js";
 import {
+  formatChangesCsv,
   getAuthorizedChangeDetail,
   getAuthorizedChangesWithCount,
   submitChangeDecision,
@@ -37,6 +38,33 @@ changeRouter.get(
       data: items,
     };
     res.status(200).json(payload);
+  },
+);
+
+changeRouter.get(
+  "/changes/export",
+  authenticate,
+  requirePermission("change:read_approved"),
+  async (req, res) => {
+    const query = listChangesQuerySchema.parse({
+      ...req.query,
+      limit: 100,
+      offset: 0,
+    });
+    const { items } = await getAuthorizedChangesWithCount({
+      organisationId: req.tenant!.organisationId,
+      role: req.auth!.role,
+      query,
+    });
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const csv = formatChangesCsv(items);
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="futeone-changes-${dateStamp}.csv"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).send(csv);
   },
 );
 
