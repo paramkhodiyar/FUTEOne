@@ -17,6 +17,13 @@ interface SeedUser {
   passwordEnvKey: string;
 }
 
+interface SeedProject {
+  orgSlug: string;
+  name: string;
+  slug: string;
+  description: string;
+}
+
 const SEED_ORGANISATIONS: readonly SeedOrg[] = [
   {
     name: "Alpha Developments",
@@ -35,6 +42,21 @@ const SEED_ORGANISATIONS: readonly SeedOrg[] = [
       tagline: "Maple Court portfolio",
       requireDecisionComment: true,
     },
+  },
+];
+
+const SEED_PROJECTS: readonly SeedProject[] = [
+  {
+    orgSlug: "alpha",
+    name: "Cedar Heights",
+    slug: "cedar-heights",
+    description: "Fictional residential brief used for Alpha revision tracking.",
+  },
+  {
+    orgSlug: "beta",
+    name: "Maple Court",
+    slug: "maple-court",
+    description: "Fictional residential brief owned by Beta Properties.",
   },
 ];
 
@@ -134,9 +156,25 @@ async function seed(): Promise<void> {
       );
     }
 
+    for (const project of SEED_PROJECTS) {
+      const organisationId = orgIdBySlug.get(project.orgSlug);
+      if (!organisationId) {
+        throw new Error(`Organisation slug not found: ${project.orgSlug}`);
+      }
+      await client.query(
+        `INSERT INTO projects (organisation_id, name, slug, description)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (organisation_id, slug) DO UPDATE
+           SET name = EXCLUDED.name,
+               description = EXCLUDED.description,
+               updated_at = NOW()`,
+        [organisationId, project.name, project.slug, project.description],
+      );
+    }
+
     await client.query("COMMIT");
     console.warn(
-      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_USERS.length} demo accounts.`,
+      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_PROJECTS.length} projects, ${SEED_USERS.length} demo accounts.`,
     );
   } catch (err) {
     await client.query("ROLLBACK");
