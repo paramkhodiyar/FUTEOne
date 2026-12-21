@@ -1,8 +1,9 @@
 "use client";
 
-import type { AiDetectedChange, ComparisonDetail } from "@futeone/contracts";
+import type { AiDetectedChange, AiStatus, ComparisonDetail } from "@futeone/contracts";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
@@ -36,6 +37,7 @@ export default function ComparisonDetailPage() {
   const { can } = useAuth();
 
   const [comparison, setComparison] = useState<ComparisonDetail | null>(null);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
   const [savingManual, setSavingManual] = useState(false);
@@ -57,6 +59,9 @@ export default function ComparisonDetailPage() {
       if (data.status === "FAILED") {
         setShowManual(true);
       }
+      apiRequest<AiStatus>("/ai/status")
+        .then((status) => setAiStatus(status))
+        .catch(() => setAiStatus(null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load comparison.");
     } finally {
@@ -156,57 +161,68 @@ export default function ComparisonDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-          <Link href={`/projects/${comparison.projectId}`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to project
-          </Link>
-        </Button>
-        <PageHeader
-          eyebrow={`Comparison · ${oldLabel} → ${newLabel}`}
-          title="Revision analysis"
-          description={
-            comparison.summary ??
-            "Deterministic diff paired with grounded AI analysis or manual verification."
-          }
-          className="mb-0"
-          actions={
-            <>
-              <Badge
-                variant={
-                  comparison.status === "COMPLETED"
-                    ? "approved"
-                    : comparison.status === "FAILED"
-                      ? "error"
-                      : "pending"
-                }
-              >
-                {comparison.status === "COMPLETED" ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : comparison.status === "FAILED" ? (
-                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {comparison.status}
-              </Badge>
-              {canManualVerify ? (
-                <Button variant="outline" size="sm" onClick={() => setShowManual((prev) => !prev)}>
-                  <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  {showManual ? "Hide manual verification" : "Manual verify"}
-                </Button>
-              ) : null}
-              {canRetry ? (
-                <Button size="sm" onClick={() => void handleRetry()} disabled={retrying}>
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  {retrying ? "Retrying..." : "Retry AI"}
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        eyebrow={`Comparison · ${oldLabel} → ${newLabel}`}
+        title="Revision analysis"
+        description={
+          comparison.summary ??
+          "Deterministic diff paired with grounded AI analysis or manual verification."
+        }
+        className="mb-0"
+        actions={
+          <>
+            <Badge
+              variant={
+                comparison.status === "COMPLETED"
+                  ? "approved"
+                  : comparison.status === "FAILED"
+                    ? "error"
+                    : "pending"
+              }
+            >
+              {comparison.status === "COMPLETED" ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : comparison.status === "FAILED" ? (
+                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {comparison.status}
+            </Badge>
+            {canManualVerify ? (
+              <Button variant="outline" size="sm" onClick={() => setShowManual((prev) => !prev)}>
+                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {showManual ? "Hide manual verification" : "Manual verify"}
+              </Button>
+            ) : null}
+            {canRetry ? (
+              <Button size="sm" onClick={() => void handleRetry()} disabled={retrying}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                {retrying ? "Retrying..." : "Retry AI"}
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/projects/${comparison.projectId}`}>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to project
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {aiStatus && !aiStatus.configured && comparison.status !== "FAILED" ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-clay/50 bg-clay-soft/60 px-4 py-3 text-xs text-clay-strong"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="leading-relaxed">
+            AI analyzer is currently unavailable. Existing records remain safe and manual
+            verification is ready whenever you need to log changes.
+          </p>
+        </div>
+      ) : null}
 
       {comparison.status === "FAILED" ? (
         <ErrorState
@@ -270,7 +286,7 @@ export default function ComparisonDetailPage() {
             }
           />
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex max-h-[42rem] flex-col gap-4 overflow-y-auto pr-1">
             {comparison.changes.map((change) => (
               <DetectedChangeCard
                 key={change.id}

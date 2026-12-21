@@ -1,13 +1,14 @@
 "use client";
 
 import type {
+  AiStatus,
   ComparisonDetail,
   ComparisonSummary,
   DocumentVersionDetail,
   DocumentVersionSummary,
   ProjectSummary,
 } from "@futeone/contracts";
-import { ArrowLeft, ArrowRight, FileDiff, FileText, History } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, FileDiff, FileText, GitBranch } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -15,16 +16,16 @@ import { toast } from "sonner";
 import { AnalysisProgressDialog } from "@/components/comparison/analysis-progress-dialog";
 import { DocumentComparisonPreview } from "@/components/documents/document-comparison-preview";
 import { UploadDropzone } from "@/components/documents/upload-dropzone";
-import { formatBytes } from "@/components/documents/version-preview-pane";
+import { VersionGraph } from "@/components/documents/version-graph";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ApiClientError, apiRequest } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
 
 export default function ProjectDetailPage() {
   const params = useParams<{ projectId: string }>();
@@ -37,6 +38,8 @@ export default function ProjectDetailPage() {
   const [comparisons, setComparisons] = useState<ComparisonSummary[]>([]);
   const [previewNew, setPreviewNew] = useState<DocumentVersionDetail | null>(null);
   const [previewOld, setPreviewOld] = useState<DocumentVersionDetail | null>(null);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [aiStatusError, setAiStatusError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -79,6 +82,15 @@ export default function ProjectDetailPage() {
       setVersions(versionData);
       setComparisons(comparisonData);
       await loadPreviewPair(versionData);
+
+      try {
+        const status = await apiRequest<AiStatus>("/ai/status");
+        setAiStatus(status);
+        setAiStatusError(false);
+      } catch {
+        setAiStatus(null);
+        setAiStatusError(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this project.");
     } finally {
@@ -162,6 +174,23 @@ export default function ProjectDetailPage() {
     }
   }
 
+  async function handleChangePair(oldVersionId: string, newVersionId: string) {
+    if (oldVersionId === newVersionId) {
+      toast.error("Select two different versions to compare.");
+      return;
+    }
+    try {
+      const [oldDetail, newDetail] = await Promise.all([
+        apiRequest<DocumentVersionDetail>(`/projects/${projectId}/versions/${oldVersionId}`),
+        apiRequest<DocumentVersionDetail>(`/projects/${projectId}/versions/${newVersionId}`),
+      ]);
+      setPreviewOld(oldDetail);
+      setPreviewNew(newDetail);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load selected versions.");
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex flex-col gap-6">
@@ -202,26 +231,40 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-          <Link href="/projects">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to projects
-          </Link>
-        </Button>
-        <PageHeader
-          eyebrow={
-            project.latestVersionNumber > 0
-              ? `Latest version · v${project.latestVersionNumber}`
-              : "No versions uploaded yet"
-          }
-          title={project.name}
-          description={
-            project.description ?? "Manage immutable brief versions and inspect revisions."
-          }
-          className="mb-0"
-        />
-      </div>
+      <PageHeader
+        eyebrow={
+          project.latestVersionNumber > 0
+            ? `Latest version · v${project.latestVersionNumber}`
+            : "No versions uploaded yet"
+        }
+        title={project.name}
+        description={
+          project.description ?? "Manage immutable brief versions and inspect revisions."
+        }
+        className="mb-0"
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/projects">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to projects
+            </Link>
+          </Button>
+        }
+      />
+
+      {aiStatusError || (aiStatus && !aiStatus.configured) ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-clay/50 bg-clay-soft/60 px-4 py-3 text-xs text-clay-strong"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="leading-relaxed">
+            {aiStatusError
+              ? "Could not verify AI analyzer availability. Line diffs and manual verification remain available."
+              : "AI analyzer is currently unconfigured or unavailable. Running Compare saves the exact line diff so you can verify changes manually or retry once AI is restored."}
+          </p>
+        </div>
+      ) : null}
 
       {canUpload ? (
         <Card>
@@ -244,16 +287,47 @@ export default function ProjectDetailPage() {
       ) : null}
 
       <section aria-label="Document preview" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-text-primary">Document preview</h2>
-          {canCompare && previewOld && previewNew ? (
-            <Button size="sm" onClick={() => void handleRunComparison()} disabled={comparing}>
-              <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
-              {comparing
-                ? "Analyzing..."
-                : `Compare v${previewOld.versionNumber} → v${previewNew.versionNumber}`}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {versions.length >= 2 && previewOld && previewNew ? (
+              <div className="flex items-center gap-1.5">
+                <Select
+                  aria-label="Base version"
+                  className="h-8 w-24 text-xs"
+                  value={previewOld.id}
+                  onChange={(e) => void handleChangePair(e.target.value, previewNew.id)}
+                >
+                  {versions.map((v) => (
+                    <option key={v.id} value={v.id} disabled={v.id === previewNew.id}>
+                      v{v.versionNumber}
+                    </option>
+                  ))}
+                </Select>
+                <span className="text-xs text-text-secondary">→</span>
+                <Select
+                  aria-label="Target version"
+                  className="h-8 w-24 text-xs"
+                  value={previewNew.id}
+                  onChange={(e) => void handleChangePair(previewOld.id, e.target.value)}
+                >
+                  {versions.map((v) => (
+                    <option key={v.id} value={v.id} disabled={v.id === previewOld.id}>
+                      v{v.versionNumber}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : null}
+            {canCompare && previewOld && previewNew ? (
+              <Button size="sm" onClick={() => void handleRunComparison()} disabled={comparing}>
+                <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
+                {comparing
+                  ? "Analyzing..."
+                  : `Compare v${previewOld.versionNumber} → v${previewNew.versionNumber}`}
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {previewNew ? (
@@ -283,40 +357,42 @@ export default function ProjectDetailPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {comparisons.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={`/comparisons/${item.id}`}
-                    className="flex flex-col gap-2 bg-surface px-4 py-3 transition-colors hover:bg-surface-subtle/60 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Badge
-                        variant={
-                          item.status === "COMPLETED"
-                            ? "approved"
-                            : item.status === "FAILED"
-                              ? "error"
-                              : "pending"
-                        }
-                      >
-                        {item.status}
-                      </Badge>
-                      <span className="text-sm font-medium text-text-primary">
-                        v{item.oldVersionNumber} → v{item.newVersionNumber}
+            <div className="max-h-[18rem] overflow-y-auto rounded-md border border-border">
+              <ul className="divide-y divide-border">
+                {comparisons.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={`/comparisons/${item.id}`}
+                      className="flex flex-col gap-2 bg-surface px-4 py-3 transition-colors hover:bg-surface-subtle/60 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            item.status === "COMPLETED"
+                              ? "approved"
+                              : item.status === "FAILED"
+                                ? "error"
+                                : "pending"
+                          }
+                        >
+                          {item.status}
+                        </Badge>
+                        <span className="text-sm font-medium text-text-primary">
+                          v{item.oldVersionNumber} → v{item.newVersionNumber}
+                        </span>
+                        <span className="text-xs text-text-secondary">
+                          {item.changeCount} {item.changeCount === 1 ? "change" : "changes"}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-sage-strong">
+                        View analysis
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>
-                      <span className="text-xs text-text-secondary">
-                        {item.changeCount} {item.changeCount === 1 ? "change" : "changes"}
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-sage-strong">
-                      View analysis
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -324,51 +400,22 @@ export default function ProjectDetailPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-text-secondary" aria-hidden="true" />
-            <CardTitle>Version history</CardTitle>
+            <GitBranch className="h-4 w-4 text-text-secondary" aria-hidden="true" />
+            <CardTitle>Version graph & history</CardTitle>
           </div>
           <CardDescription>
-            Versions are immutable. Select any version to preview it with the version before it.
+            Versions are immutable. Select any node to preview it, open linked comparisons, or
+            download original files.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {versions.length === 0 ? (
-            <p className="text-sm text-text-secondary">No versions recorded yet.</p>
-          ) : (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {versions.map((version, index) => {
-                const isSelected = previewNew?.id === version.id;
-                return (
-                  <li key={version.id}>
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectVersionForPreview(version.id)}
-                      className={cn(
-                        "flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors sm:flex-row sm:items-center sm:justify-between",
-                        isSelected ? "bg-sage-soft/70" : "bg-surface hover:bg-surface-subtle/60",
-                      )}
-                    >
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <Badge variant={index === 0 ? "approved" : "neutral"}>
-                          v{version.versionNumber}
-                        </Badge>
-                        <span className="truncate text-sm font-medium text-text-primary">
-                          {version.fileName}
-                        </span>
-                        <span className="text-xs text-text-secondary">
-                          {formatBytes(version.sizeBytes)}
-                        </span>
-                      </div>
-                      <span className="text-xs text-text-secondary">
-                        {version.uploadedBy.displayName} ·{" "}
-                        {new Date(version.createdAt).toLocaleString()}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <VersionGraph
+            projectId={projectId}
+            versions={versions}
+            comparisons={comparisons}
+            selectedVersionId={previewNew?.id ?? null}
+            onSelectVersion={(versionId) => void handleSelectVersionForPreview(versionId)}
+          />
         </CardContent>
       </Card>
       <AnalysisProgressDialog

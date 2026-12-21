@@ -81,26 +81,25 @@ export default function ChangeDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-          <Link href="/changes">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to changes
-          </Link>
-        </Button>
-
-        <PageHeader
-          eyebrow={`${detail.projectName} · v${detail.oldVersionNumber} → v${detail.newVersionNumber}`}
-          title={detail.field}
-          description={`Source files: ${detail.oldFileName} → ${detail.newFileName}`}
-          className="mb-0"
-          actions={
+      <PageHeader
+        eyebrow={`${detail.projectName} · v${detail.oldVersionNumber} → v${detail.newVersionNumber}`}
+        title={detail.field}
+        description={`Source files: ${detail.oldFileName} → ${detail.newFileName}`}
+        className="mb-0"
+        actions={
+          <>
             <Button asChild variant="outline" size="sm">
               <Link href={`/comparisons/${detail.comparisonId}`}>Inspect comparison</Link>
             </Button>
-          }
-        />
-      </div>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/changes">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to changes
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       <DetectedChangeCard
         change={detail}
