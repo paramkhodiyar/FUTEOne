@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChangeListItem, ProjectSummary } from "@futeone/contracts";
-import { CheckSquare, ShieldAlert } from "lucide-react";
+import { CheckSquare, RefreshCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
@@ -9,20 +9,44 @@ import { DetectedChangeCard } from "@/components/comparison/detected-change-card
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
+import { SuccessDialog } from "@/components/ui/success-dialog";
 import { useAuth } from "@/features/auth/auth-provider";
-import { apiRequest } from "@/lib/api-client";
+import { apiRequest, apiRequestWithMeta } from "@/lib/api-client";
+
+const PAGE_SIZE = 6;
 
 export default function ApprovalsPage() {
   const { can } = useAuth();
   const [changes, setChanges] = useState<ChangeListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{
+    open: boolean;
+    variant: "approved" | "rejected";
+    title: string;
+    description: string;
+  }>({ open: false, variant: "approved", title: "", description: "" });
 
   const canApprove = can("change:approve");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadQueue = useCallback(async () => {
     if (!canApprove) {
@@ -33,23 +57,31 @@ export default function ApprovalsPage() {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams({ status: "PENDING" });
+      const qs = new URLSearchParams({
+        status: "PENDING",
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+      });
       if (selectedProjectId) {
         qs.set("projectId", selectedProjectId);
       }
+      if (debouncedSearch) {
+        qs.set("q", debouncedSearch);
+      }
 
-      const [pendingChanges, projectList] = await Promise.all([
-        apiRequest<ChangeListItem[]>(`/changes?${qs.toString()}`),
-        apiRequest<ProjectSummary[]>("/projects"),
+      const [pendingResult, projectList] = await Promise.all([
+        apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`),
+        apiRequest<ProjectSummary[]>("/projects?limit=100"),
       ]);
-      setChanges(pendingChanges);
+      setChanges(pendingResult.data);
+      setTotalCount(pendingResult.totalCount ?? pendingResult.data.length);
       setProjects(projectList);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load pending approvals.");
     } finally {
       setLoading(false);
     }
-  }, [canApprove, selectedProjectId]);
+  }, [canApprove, selectedProjectId, debouncedSearch, page]);
 
   useEffect(() => {
     void loadQueue();
@@ -82,14 +114,24 @@ export default function ApprovalsPage() {
       <PageHeader
         eyebrow="Review queue"
         title="Approvals"
-        description="Inspect source evidence and approve or reject pending changes with a comment."
+        description="Inspect source evidence and approve or reject pending changes."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search changes..."
+              ariaLabel="Search pending approvals"
+              className="w-full sm:w-56"
+            />
+            <Select
               aria-label="Filter by project"
               value={selectedProjectId}
-              onChange={(event) => setSelectedProjectId(event.target.value)}
-              className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text-primary"
+              onChange={(event) => {
+                setSelectedProjectId(event.target.value);
+                setPage(1);
+              }}
+              className="w-44"
             >
               <option value="">All projects</option>
               {projects.map((project) => (
@@ -97,8 +139,8 @@ export default function ApprovalsPage() {
                   {project.name}
                 </option>
               ))}
-            </select>
-            <Badge variant="pending">{changes.length} pending</Badge>
+            </Select>
+            <Badge variant="pending">{totalCount} pending</Badge>
           </div>
         }
       />
@@ -113,66 +155,104 @@ export default function ApprovalsPage() {
           title="Unable to load review queue"
           description={error}
           action={
-            <Button variant="secondary" size="sm" onClick={() => void loadQueue()}>
-              Retry
+            <Button size="md" onClick={() => void loadQueue()}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
             </Button>
           }
         />
       ) : changes.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
-          title="No pending changes"
-          description="All detected changes for the selected filter have been reviewed."
+          title={debouncedSearch ? "No matching pending changes" : "No pending changes"}
+          description={
+            debouncedSearch
+              ? `No pending changes match "${debouncedSearch}".`
+              : "All detected changes for the selected filter have been reviewed."
+          }
           action={
-            <Button asChild size="sm" variant="outline">
-              <Link href="/changes">Open change feed</Link>
-            </Button>
+            debouncedSearch ? (
+              <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/changes">Open change feed</Link>
+              </Button>
+            )
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          {changes.map((change) => (
-            <div key={change.id} className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-text-secondary">
-                <span>
-                  Project: <strong className="text-text-primary">{change.projectName}</strong> · v
-                  {change.oldVersionNumber} → v{change.newVersionNumber}
-                </span>
-                <div className="flex items-center gap-3">
-                  <Link
-                    href={`/comparisons/${change.comparisonId}`}
-                    className="underline-offset-2 hover:text-text-primary hover:underline"
-                  >
-                    Source comparison
-                  </Link>
-                  <Link
-                    href={`/changes/${change.id}`}
-                    className="underline-offset-2 hover:text-text-primary hover:underline"
-                  >
-                    Details &amp; history
-                  </Link>
+        <>
+          <div className="flex flex-col gap-5">
+            {changes.map((change) => (
+              <div key={change.id} className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-text-secondary">
+                  <span>
+                    Project: <strong className="text-text-primary">{change.projectName}</strong> · v
+                    {change.oldVersionNumber} → v{change.newVersionNumber}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/comparisons/${change.comparisonId}`}
+                      className="underline-offset-2 hover:text-text-primary hover:underline"
+                    >
+                      Source comparison
+                    </Link>
+                    <Link
+                      href={`/changes/${change.id}`}
+                      className="underline-offset-2 hover:text-text-primary hover:underline"
+                    >
+                      Details &amp; history
+                    </Link>
+                  </div>
                 </div>
-              </div>
 
-              <DetectedChangeCard
-                change={change}
-                oldVersionLabel={`v${change.oldVersionNumber}`}
-                newVersionLabel={`v${change.newVersionNumber}`}
-                actionSlot={
-                  <ChangeDecisionActions
-                    changeId={change.id}
-                    fieldLabel={change.field}
-                    reviewStatus={change.reviewStatus}
-                    onDecided={() => {
-                      setChanges((prev) => prev.filter((item) => item.id !== change.id));
-                    }}
-                  />
-                }
-              />
-            </div>
-          ))}
-        </div>
+                <DetectedChangeCard
+                  change={change}
+                  oldVersionLabel={`v${change.oldVersionNumber}`}
+                  newVersionLabel={`v${change.newVersionNumber}`}
+                  actionSlot={
+                    <ChangeDecisionActions
+                      changeId={change.id}
+                      fieldLabel={change.field}
+                      reviewStatus={change.reviewStatus}
+                      onDecided={(updated) => {
+                        const isApproved = updated.reviewStatus === "APPROVED";
+                        setSuccessDialog({
+                          open: true,
+                          variant: isApproved ? "approved" : "rejected",
+                          title: isApproved ? "Change approved" : "Change rejected",
+                          description: isApproved
+                            ? `"${updated.field}" is now published and affected teams have been notified.`
+                            : `Your feedback on "${updated.field}" has been sent to the Designer.`,
+                        });
+                        setChanges((prev) => prev.filter((item) => item.id !== updated.id));
+                        setTotalCount((prev) => Math.max(0, prev - 1));
+                      }}
+                    />
+                  }
+                />
+              </div>
+            ))}
+          </div>
+
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={totalCount}
+            onPageChange={setPage}
+          />
+        </>
       )}
+
+      <SuccessDialog
+        open={successDialog.open}
+        variant={successDialog.variant}
+        title={successDialog.title}
+        description={successDialog.description}
+        onOpenChange={(open) => setSuccessDialog((prev) => ({ ...prev, open }))}
+      />
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
+import { SuccessDialog } from "@/components/ui/success-dialog";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ApiClientError, apiRequest } from "@/lib/api-client";
 
@@ -39,6 +40,12 @@ export default function ComparisonDetailPage() {
   const [savingManual, setSavingManual] = useState(false);
   const [showManual, setShowManual] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{
+    open: boolean;
+    variant: "approved" | "rejected";
+    title: string;
+    description: string;
+  }>({ open: false, variant: "approved", title: "", description: "" });
 
   const loadComparison = useCallback(async () => {
     setLoading(true);
@@ -279,6 +286,15 @@ export default function ComparisonDetailPage() {
                       fieldLabel={change.field}
                       reviewStatus={change.reviewStatus}
                       onDecided={(updated) => {
+                        const isApproved = updated.reviewStatus === "APPROVED";
+                        setSuccessDialog({
+                          open: true,
+                          variant: isApproved ? "approved" : "rejected",
+                          title: isApproved ? "Change approved" : "Change rejected",
+                          description: isApproved
+                            ? `"${updated.field}" is now published and affected teams have been notified.`
+                            : `Your feedback on "${updated.field}" has been sent to the Designer.`,
+                        });
                         setComparison((prev) =>
                           prev
                             ? {
@@ -353,6 +369,13 @@ export default function ComparisonDetailPage() {
           }}
         />
       </section>
+      <SuccessDialog
+        open={successDialog.open}
+        variant={successDialog.variant}
+        title={successDialog.title}
+        description={successDialog.description}
+        onOpenChange={(open) => setSuccessDialog((prev) => ({ ...prev, open }))}
+      />
     </div>
   );
 }

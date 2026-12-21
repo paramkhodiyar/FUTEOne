@@ -1,17 +1,22 @@
 "use client";
 
 import type { ChangeListItem, ProjectSummary, ReviewStatus } from "@futeone/contracts";
-import { ArrowRight, CheckCircle2, Clock, FileDiff, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, FileDiff, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { useAuth } from "@/features/auth/auth-provider";
-import { apiRequest } from "@/lib/api-client";
+import { apiRequest, apiRequestWithMeta } from "@/lib/api-client";
+
+const PAGE_SIZE = 8;
 
 const STATUS_OPTIONS: readonly { label: string; value: "" | ReviewStatus }[] = [
   { label: "All", value: "" },
@@ -25,19 +30,34 @@ export default function ChangesPage() {
   const canReadPending = can("change:read_pending");
 
   const [changes, setChanges] = useState<ChangeListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [statusFilter, setStatusFilter] = useState<"" | ReviewStatus>(
     canReadPending ? "" : "APPROVED",
   );
   const [projectFilter, setProjectFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadChanges = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams();
+      const qs = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+      });
       if (canReadPending && statusFilter) {
         qs.set("status", statusFilter);
       } else if (!canReadPending) {
@@ -46,19 +66,23 @@ export default function ChangesPage() {
       if (projectFilter) {
         qs.set("projectId", projectFilter);
       }
+      if (debouncedSearch) {
+        qs.set("q", debouncedSearch);
+      }
 
-      const [changeData, projectData] = await Promise.all([
-        apiRequest<ChangeListItem[]>(`/changes?${qs.toString()}`),
-        apiRequest<ProjectSummary[]>("/projects"),
+      const [changeResult, projectData] = await Promise.all([
+        apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`),
+        apiRequest<ProjectSummary[]>("/projects?limit=100"),
       ]);
-      setChanges(changeData);
+      setChanges(changeResult.data);
+      setTotalCount(changeResult.totalCount ?? changeResult.data.length);
       setProjects(projectData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load changes.");
     } finally {
       setLoading(false);
     }
-  }, [canReadPending, statusFilter, projectFilter]);
+  }, [canReadPending, statusFilter, projectFilter, debouncedSearch, page]);
 
   useEffect(() => {
     void loadChanges();
@@ -76,6 +100,14 @@ export default function ChangesPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search changes..."
+              ariaLabel="Search changes"
+              className="w-full sm:w-56"
+            />
+
             {canReadPending ? (
               <div
                 role="group"
@@ -86,7 +118,10 @@ export default function ChangesPage() {
                   <button
                     key={option.label}
                     type="button"
-                    onClick={() => setStatusFilter(option.value)}
+                    onClick={() => {
+                      setStatusFilter(option.value);
+                      setPage(1);
+                    }}
                     className={
                       statusFilter === option.value
                         ? "rounded-sm bg-surface px-2.5 py-1 text-xs font-medium text-text-primary shadow-xs"
@@ -101,11 +136,14 @@ export default function ChangesPage() {
               <Badge variant="approved">Approved only</Badge>
             )}
 
-            <select
+            <Select
               aria-label="Filter by project"
               value={projectFilter}
-              onChange={(event) => setProjectFilter(event.target.value)}
-              className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text-primary"
+              onChange={(event) => {
+                setProjectFilter(event.target.value);
+                setPage(1);
+              }}
+              className="w-44"
             >
               <option value="">All projects</option>
               {projects.map((project) => (
@@ -113,7 +151,7 @@ export default function ChangesPage() {
                   {project.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         }
       />
@@ -122,14 +160,17 @@ export default function ChangesPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Skeleton className="h-44 w-full" />
           <Skeleton className="h-44 w-full" />
+          <Skeleton className="h-44 w-full" />
+          <Skeleton className="h-44 w-full" />
         </div>
       ) : error ? (
         <ErrorState
           title="Unable to load changes"
           description={error}
           action={
-            <Button variant="secondary" size="sm" onClick={() => void loadChanges()}>
-              Retry
+            <Button size="md" onClick={() => void loadChanges()}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
             </Button>
           }
         />
@@ -138,89 +179,117 @@ export default function ChangesPage() {
           icon={FileDiff}
           title="No changes match this filter"
           description={
-            canReadPending
-              ? "Run a comparison on a project version pair or adjust your filters."
-              : "Approved changes affecting your department will appear here once reviewed."
+            debouncedSearch
+              ? `No changes match "${debouncedSearch}".`
+              : canReadPending
+                ? "Run a comparison on a project version pair or adjust your filters."
+                : "Approved changes affecting your department will appear here once reviewed."
           }
           action={
-            <Button asChild size="sm" variant="outline">
-              <Link href="/projects">Open projects</Link>
-            </Button>
+            debouncedSearch ? (
+              <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/projects">Open projects</Link>
+              </Button>
+            )
           }
         />
       ) : (
-        <section className="grid gap-4 md:grid-cols-2" aria-label="Change feed">
-          {changes.map((change) => (
-            <Card key={change.id} className="flex min-w-0 flex-col">
-              <CardHeader className="pb-2">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs text-text-secondary">
-                      {change.projectName} · v{change.oldVersionNumber} → v{change.newVersionNumber}
-                    </p>
-                    <CardTitle className="mt-0.5 truncate">{change.field}</CardTitle>
+        <>
+          <section className="grid gap-4 md:grid-cols-2" aria-label="Change feed">
+            {changes.map((change) => (
+              <Card
+                key={change.id}
+                className="flex min-w-0 flex-col transition-colors hover:border-sage"
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-text-secondary">
+                        {change.projectName} · v{change.oldVersionNumber} → v
+                        {change.newVersionNumber}
+                      </p>
+                      <CardTitle className="mt-0.5 truncate">{change.field}</CardTitle>
+                    </div>
+
+                    <Badge
+                      variant={
+                        change.reviewStatus === "APPROVED"
+                          ? "approved"
+                          : change.reviewStatus === "REJECTED"
+                            ? "error"
+                            : "pending"
+                      }
+                    >
+                      {change.reviewStatus === "APPROVED" ? (
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      ) : change.reviewStatus === "REJECTED" ? (
+                        <XCircle className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      {change.reviewStatus}
+                    </Badge>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="flex flex-1 flex-col gap-3 pt-2">
+                  <div className="rounded-md border border-border bg-canvas px-3 py-2 text-xs">
+                    <span className="text-text-secondary">{change.oldValue ?? "Not present"}</span>
+                    <span className="mx-2 text-text-secondary">→</span>
+                    <span className="font-medium text-text-primary">
+                      {change.newValue ?? "Removed"}
+                    </span>
                   </div>
 
-                  <Badge
-                    variant={
-                      change.reviewStatus === "APPROVED"
-                        ? "approved"
-                        : change.reviewStatus === "REJECTED"
-                          ? "error"
-                          : "pending"
-                    }
-                  >
-                    {change.reviewStatus === "APPROVED" ? (
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    ) : change.reviewStatus === "REJECTED" ? (
-                      <XCircle className="h-3 w-3" aria-hidden="true" />
-                    ) : (
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    {change.reviewStatus}
-                  </Badge>
-                </div>
-              </CardHeader>
+                  {change.reviewStatus === "REJECTED" && change.latestDecision?.comment ? (
+                    <div className="rounded-md border border-error/30 bg-error-soft px-3 py-2 text-xs text-error">
+                      <strong className="font-semibold">Rejection reason: </strong>
+                      {change.latestDecision.comment}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-text-secondary">{change.suggestedAction}</p>
+                  )}
 
-              <CardContent className="flex flex-1 flex-col gap-3 pt-2">
-                <div className="rounded-md border border-border bg-canvas px-3 py-2 text-xs">
-                  <span className="text-text-secondary">{change.oldValue ?? "Not present"}</span>
-                  <span className="mx-2 text-text-secondary">→</span>
-                  <span className="font-medium text-text-primary">
-                    {change.newValue ?? "Removed"}
-                  </span>
-                </div>
-
-                <p className="text-sm text-text-secondary">{change.suggestedAction}</p>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant={change.impactType === "INFERRED" ? "inferred" : "neutral"}>
-                    {change.impactType === "INFERRED" ? "Inferred impact" : "Explicit"}
-                  </Badge>
-                  {change.affectedDepartments.map((dept) => (
-                    <Badge key={dept} variant="neutral">
-                      {dept}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={change.impactType === "INFERRED" ? "inferred" : "neutral"}>
+                      {change.impactType === "INFERRED" ? "Inferred impact" : "Explicit"}
                     </Badge>
-                  ))}
-                </div>
-              </CardContent>
+                    {change.affectedDepartments.map((dept) => (
+                      <Badge key={dept} variant="neutral">
+                        {dept}
+                      </Badge>
+                    ))}
+                  </div>
+                </CardContent>
 
-              <CardFooter className="border-t border-border pt-3">
-                <span className="truncate text-xs text-text-secondary">
-                  {change.latestDecision
-                    ? `${change.latestDecision.decision} by ${change.latestDecision.reviewerName}`
-                    : "Awaiting review"}
-                </span>
-                <Button asChild size="sm" variant="outline">
-                  <Link href={`/changes/${change.id}`}>
-                    View
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </section>
+                <CardFooter className="border-t border-border pt-3">
+                  <span className="truncate text-xs text-text-secondary">
+                    {change.latestDecision
+                      ? `${change.latestDecision.decision} by ${change.latestDecision.reviewerName}`
+                      : "Awaiting review"}
+                  </span>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/changes/${change.id}`}>
+                      View
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </section>
+
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={totalCount}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );

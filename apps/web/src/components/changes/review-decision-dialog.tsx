@@ -105,8 +105,8 @@ export function ReviewDecisionDialog({
           </DialogTitle>
           <DialogDescription>
             {decision === "APPROVED"
-              ? `Approving "${fieldLabel}" makes it visible in the approved change feed.`
-              : `Rejecting "${fieldLabel}" keeps it out of the approved feed while preserving decision history.`}
+              ? `Approving "${fieldLabel}" publishes it to affected teams and notifies them immediately.`
+              : `Rejecting "${fieldLabel}" keeps it out of the approved feed and notifies the Designer with your feedback.`}
           </DialogDescription>
         </DialogHeader>
 

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 const ALL_DEPARTMENTS: readonly Department[] = ["DESIGN", "MARKETING", "SALES"];
 
@@ -214,34 +215,32 @@ export function ManualChangeForm({ diffLines, submitting, onSubmit }: ManualChan
                   </div>
                   <div className="flex flex-col gap-1">
                     <Label htmlFor={`kind-${index}`}>Type</Label>
-                    <select
+                    <Select
                       id={`kind-${index}`}
                       value={entry.changeKind}
                       onChange={(e) =>
                         updateEntry(index, { changeKind: e.target.value as ChangeKind })
                       }
                       disabled={submitting}
-                      className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text-primary"
                     >
                       <option value="MODIFIED">Modified</option>
                       <option value="ADDED">Added</option>
                       <option value="REMOVED">Removed</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="flex flex-col gap-1">
                     <Label htmlFor={`impact-${index}`}>Impact</Label>
-                    <select
+                    <Select
                       id={`impact-${index}`}
                       value={entry.impactType}
                       onChange={(e) =>
                         updateEntry(index, { impactType: e.target.value as ImpactType })
                       }
                       disabled={submitting}
-                      className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text-primary"
                     >
                       <option value="EXPLICIT">Explicit</option>
                       <option value="INFERRED">Inferred</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
 

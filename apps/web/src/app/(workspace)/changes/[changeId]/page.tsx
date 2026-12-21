@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-feedback";
+import { SuccessDialog } from "@/components/ui/success-dialog";
 import { apiRequest } from "@/lib/api-client";
 
 export default function ChangeDetailPage() {
@@ -22,6 +23,12 @@ export default function ChangeDetailPage() {
   const [detail, setDetail] = useState<ChangeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{
+    open: boolean;
+    variant: "approved" | "rejected";
+    title: string;
+    description: string;
+  }>({ open: false, variant: "approved", title: "", description: "" });
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -104,9 +111,28 @@ export default function ChangeDetailPage() {
             changeId={detail.id}
             fieldLabel={detail.field}
             reviewStatus={detail.reviewStatus}
-            onDecided={(updated) => setDetail(updated)}
+            onDecided={(updated) => {
+              setDetail(updated);
+              const isApproved = updated.reviewStatus === "APPROVED";
+              setSuccessDialog({
+                open: true,
+                variant: isApproved ? "approved" : "rejected",
+                title: isApproved ? "Change approved" : "Change rejected",
+                description: isApproved
+                  ? `"${updated.field}" is now published and affected teams have been notified.`
+                  : `Your feedback on "${updated.field}" has been sent to the Designer.`,
+              });
+            }}
           />
         }
+      />
+
+      <SuccessDialog
+        open={successDialog.open}
+        variant={successDialog.variant}
+        title={successDialog.title}
+        description={successDialog.description}
+        onOpenChange={(open) => setSuccessDialog((prev) => ({ ...prev, open }))}
       />
 
       <Card>

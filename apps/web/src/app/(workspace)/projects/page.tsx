@@ -1,7 +1,7 @@
 "use client";
 
 import type { ProjectSummary } from "@futeone/contracts";
-import { ArrowRight, FolderKanban } from "lucide-react";
+import { ArrowRight, FolderKanban, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -15,29 +15,54 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { useAuth } from "@/features/auth/auth-provider";
-import { apiRequest } from "@/lib/api-client";
+import { apiRequestWithMeta } from "@/lib/api-client";
+
+const PAGE_SIZE = 9;
 
 export default function ProjectsPage() {
   const { session } = useAuth();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<ProjectSummary[]>("/projects");
-      setProjects(data);
+      const qs = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+      });
+      if (debouncedSearch) {
+        qs.set("q", debouncedSearch);
+      }
+
+      const result = await apiRequestWithMeta<ProjectSummary[]>(`/projects?${qs.toString()}`);
+      setProjects(result.data);
+      setTotalCount(result.totalCount ?? result.data.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load projects.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, debouncedSearch]);
 
   useEffect(() => {
     void loadProjects();
@@ -48,11 +73,21 @@ export default function ProjectsPage() {
       <PageHeader
         eyebrow={session?.organisation.name ?? "Workspace"}
         title="Projects"
-        description="View project briefs, immutable document version history, and revisions for your organisation."
+        description="Browse project briefs, document versions, and revision history."
+        actions={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search projects..."
+            ariaLabel="Search projects"
+            className="w-full sm:w-64"
+          />
+        }
       />
 
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-44 w-full" />
           <Skeleton className="h-44 w-full" />
           <Skeleton className="h-44 w-full" />
         </div>
@@ -61,51 +96,73 @@ export default function ProjectsPage() {
           title="Unable to load projects"
           description={error}
           action={
-            <Button variant="secondary" size="sm" onClick={() => void loadProjects()}>
-              Retry
+            <Button size="md" onClick={() => void loadProjects()}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
             </Button>
           }
         />
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="No projects yet"
-          description="Projects seeded or added for your organisation will appear here."
+          title={debouncedSearch ? "No matching projects" : "No projects yet"}
+          description={
+            debouncedSearch
+              ? `No projects match "${debouncedSearch}". Try a different search term.`
+              : "Projects added for your organisation will appear here."
+          }
+          action={
+            debouncedSearch ? (
+              <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-label="Project list">
-          {projects.map((project) => (
-            <Card key={project.id} className="flex flex-col">
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle>{project.name}</CardTitle>
-                  <Badge variant={project.latestVersionNumber > 0 ? "approved" : "neutral"}>
-                    {project.latestVersionNumber > 0
-                      ? `v${project.latestVersionNumber}`
-                      : "No uploads"}
-                  </Badge>
-                </div>
-                <CardDescription>
-                  {project.description ?? "Project brief revision tracking."}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex-1 text-xs text-text-secondary">
-                {project.versionCount} {project.versionCount === 1 ? "version" : "versions"} stored
-              </CardContent>
-              <CardFooter className="border-t border-border pt-3">
-                <span className="text-xs text-text-secondary">
-                  Updated {new Date(project.updatedAt).toLocaleDateString()}
-                </span>
-                <Button asChild size="sm" variant="outline">
-                  <Link href={`/projects/${project.id}`}>
-                    Open
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </section>
+        <>
+          <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-label="Project list">
+            {projects.map((project) => (
+              <Card key={project.id} className="flex flex-col transition-colors hover:border-sage">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle>{project.name}</CardTitle>
+                    <Badge variant={project.latestVersionNumber > 0 ? "approved" : "neutral"}>
+                      {project.latestVersionNumber > 0
+                        ? `v${project.latestVersionNumber}`
+                        : "No uploads"}
+                    </Badge>
+                  </div>
+                  <CardDescription>
+                    {project.description ?? "Project brief revision tracking."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 text-xs text-text-secondary">
+                  {project.versionCount} {project.versionCount === 1 ? "version" : "versions"}{" "}
+                  stored
+                </CardContent>
+                <CardFooter className="border-t border-border pt-3">
+                  <span className="text-xs text-text-secondary">
+                    Updated {new Date(project.updatedAt).toLocaleDateString()}
+                  </span>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/projects/${project.id}`}>
+                      Open
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </section>
+
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={totalCount}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );
