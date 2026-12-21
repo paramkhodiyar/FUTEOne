@@ -384,4 +384,77 @@ describe("Phase 4: approvals, atomic transitions, audit log, and department feed
     expect(escapeCsvCell("=SUM(A1:A2)")).toBe(`"'=SUM(A1:A2)"`);
     expect(escapeCsvCell(`He said "hi"`)).toBe(`"He said ""hi"""`);
   });
+
+  it("links corrected versions to rejected changes and archives them once approved", async () => {
+    const designer = await loginAs(emails.alphaDesigner);
+    const reviewer = await loginAs(emails.alphaReviewer);
+    const marketing = await loginAs(emails.alphaMarketing);
+
+    // Ensure a valid version exists in alphaProjectId (v2 is already seeded in beforeAll)
+    const vRes = await getDatabasePool().query<{ id: string }>(
+      `SELECT id FROM document_versions WHERE organisation_id = $1 AND project_id = $2 LIMIT 1`,
+      [alphaOrgId, alphaProjectId],
+    );
+    const versionId = vRes.rows[0]!.id;
+
+    // Marketing cannot resolve or close rejected changes.
+    const mktResolve = await request(app)
+      .post(`/api/v1/changes/${rejectedChangeId}/resolve`)
+      .set("Cookie", marketing.sessionCookie)
+      .set("x-csrf-token", marketing.csrfToken)
+      .send({ versionId });
+    expect(mktResolve.status).toBe(403);
+
+    const mktClose = await request(app)
+      .post(`/api/v1/changes/${rejectedChangeId}/close`)
+      .set("Cookie", marketing.sessionCookie)
+      .set("x-csrf-token", marketing.csrfToken)
+      .send({ comment: "nope" });
+    expect(mktClose.status).toBe(403);
+
+    // Designer links corrected version to rejected change.
+    const resolveRes = await request(app)
+      .post(`/api/v1/changes/${rejectedChangeId}/resolve`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({ versionId });
+    expect(resolveRes.status).toBe(200);
+    expect(resolveRes.body.data.resolvedByVersionId).toBe(versionId);
+    expect(resolveRes.body.data.closedAt).toBeNull();
+
+    // Appears in open rework list, not archived.
+    const openList = await request(app)
+      .get("/api/v1/changes?status=REJECTED&archived=false")
+      .set("Cookie", designer.sessionCookie);
+    expect(openList.status).toBe(200);
+    expect(openList.body.data.map((c: { id: string }) => c.id)).toContain(rejectedChangeId);
+
+    // Designer cannot close/archive without Reviewer approval.
+    const designerClose = await request(app)
+      .post(`/api/v1/changes/${rejectedChangeId}/close`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({ comment: "trying to close" });
+    expect(designerClose.status).toBe(403);
+
+    // Reviewer approves fix and archives.
+    const closeRes = await request(app)
+      .post(`/api/v1/changes/${rejectedChangeId}/close`)
+      .set("Cookie", reviewer.sessionCookie)
+      .set("x-csrf-token", reviewer.csrfToken)
+      .send({ comment: "Verified in revised brief and closed." });
+    expect(closeRes.status).toBe(200);
+    expect(closeRes.body.data.closedAt).toBeTruthy();
+
+    // Now appears only in archive.
+    const openAfter = await request(app)
+      .get("/api/v1/changes?status=REJECTED&archived=false")
+      .set("Cookie", designer.sessionCookie);
+    expect(openAfter.body.data.map((c: { id: string }) => c.id)).not.toContain(rejectedChangeId);
+
+    const archivedAfter = await request(app)
+      .get("/api/v1/changes?status=REJECTED&archived=true")
+      .set("Cookie", designer.sessionCookie);
+    expect(archivedAfter.body.data.map((c: { id: string }) => c.id)).toContain(rejectedChangeId);
+  });
 });
