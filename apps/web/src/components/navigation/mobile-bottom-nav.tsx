@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useAuth } from "@/features/auth/auth-provider";
 import { cn } from "@/lib/utils";
 import { MOBILE_PRIMARY_NAV_ITEMS, MOBILE_SECONDARY_NAV_ITEMS } from "./nav-config";
 
@@ -22,9 +23,13 @@ export interface MobileBottomNavProps {
 
 export function MobileBottomNav({ unreadCount = 0 }: MobileBottomNavProps) {
   const pathname = usePathname();
+  const { can } = useAuth();
   const [open, setOpen] = useState(false);
 
-  const isMoreActive = MOBILE_SECONDARY_NAV_ITEMS.some(
+  const secondaryItems = MOBILE_SECONDARY_NAV_ITEMS.filter(
+    (item) => !item.permission || can(item.permission),
+  );
+  const isMoreActive = secondaryItems.some(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
 
@@ -85,7 +90,7 @@ export function MobileBottomNav({ unreadCount = 0 }: MobileBottomNavProps) {
               <SheetDescription>Secondary workspace destinations.</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-1">
-              {MOBILE_SECONDARY_NAV_ITEMS.map((item) => {
+              {secondaryItems.map((item) => {
                 const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
                 return (

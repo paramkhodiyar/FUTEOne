@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { useAuth } from "@/features/auth/auth-provider";
 import { cn } from "@/lib/utils";
 import { WORKSPACE_NAV_ITEMS } from "./nav-config";
 
@@ -14,6 +15,10 @@ export interface SidebarProps {
 
 export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: SidebarProps) {
   const pathname = usePathname();
+  const { can } = useAuth();
+  const visibleItems = WORKSPACE_NAV_ITEMS.filter(
+    (item) => !item.permission || can(item.permission),
+  );
 
   return (
     <aside
@@ -34,7 +39,7 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
       </div>
 
       <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-        {WORKSPACE_NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           const showUnread = item.href === "/notifications" && unreadCount > 0;
