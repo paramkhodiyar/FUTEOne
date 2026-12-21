@@ -13,6 +13,7 @@ import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { uploadRateLimiter } from "../../middleware/rate-limit.js";
 import {
   getProjectVersionDetail,
   getProjectVersions,
@@ -87,6 +88,7 @@ documentRouter.post(
   authenticate,
   requireCsrf,
   requirePermission("document:upload"),
+  uploadRateLimiter,
   singleFileUpload,
   async (req, res) => {
     const { projectId } = projectIdParamSchema.parse(req.params);

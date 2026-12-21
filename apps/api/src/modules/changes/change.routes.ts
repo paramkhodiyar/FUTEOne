@@ -10,6 +10,7 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
+import { approvalRateLimiter } from "../../middleware/rate-limit.js";
 import {
   getAuthorizedChangeDetail,
   getAuthorizedChangesWithCount,
@@ -64,6 +65,7 @@ changeRouter.post(
   authenticate,
   requireCsrf,
   requirePermission("change:approve"),
+  approvalRateLimiter,
   async (req, res) => {
     const { changeId } = changeIdParamSchema.parse(req.params);
     const body = reviewDecisionRequestSchema.parse(req.body ?? {});
@@ -90,6 +92,7 @@ changeRouter.post(
   authenticate,
   requireCsrf,
   requirePermission("change:reject"),
+  approvalRateLimiter,
   async (req, res) => {
     const { changeId } = changeIdParamSchema.parse(req.params);
     const body = reviewDecisionRequestSchema.parse(req.body ?? {});

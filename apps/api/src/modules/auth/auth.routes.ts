@@ -10,6 +10,7 @@ import { getLogger } from "../../infrastructure/logger/logger.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { loginRateLimiter } from "../../middleware/rate-limit.js";
 import {
   clearAuthCookies,
   getSessionInfoByToken,
@@ -50,7 +51,7 @@ authRouter.get("/auth/demo-accounts", (_req, res) => {
   res.status(200).json(payload);
 });
 
-authRouter.post("/auth/login", async (req, res) => {
+authRouter.post("/auth/login", loginRateLimiter, async (req, res) => {
   const env = getEnv();
   const origin = req.header("origin");
   if (origin && !env.allowedOrigins.includes(origin)) {

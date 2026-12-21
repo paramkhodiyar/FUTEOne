@@ -13,6 +13,7 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
+import { comparisonRateLimiter } from "../../middleware/rate-limit.js";
 import {
   getAiStatus,
   getComparisonDetail,
@@ -37,6 +38,7 @@ comparisonRouter.post(
   authenticate,
   requireCsrf,
   requirePermission("comparison:create"),
+  comparisonRateLimiter,
   async (req, res) => {
     const input = createComparisonSchema.parse(req.body);
     const { comparison, reused } = await startComparison({
@@ -61,6 +63,7 @@ comparisonRouter.post(
   authenticate,
   requireCsrf,
   requirePermission("comparison:create"),
+  comparisonRateLimiter,
   async (req, res) => {
     const { comparisonId } = comparisonIdParamSchema.parse(req.params);
     const comparison = await retryComparison({

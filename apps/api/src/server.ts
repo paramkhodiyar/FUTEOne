@@ -10,10 +10,7 @@ function startServer(): void {
   const app = createApp();
 
   const server = app.listen(env.apiPort, () => {
-    logger.info(
-      { event: "server.started", port: env.apiPort, env: env.nodeEnv },
-      "FuteOne API listening",
-    );
+    logger.info({ event: "server.started", port: env.apiPort }, "FuteOne API listening");
   });
 
   const shutdown = (signal: string) => {

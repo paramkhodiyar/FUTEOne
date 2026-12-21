@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { httpLoggerMiddleware } from "./middleware/http-logger.js";
+import { apiReadRateLimiter } from "./middleware/rate-limit.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { createApiRouter } from "./routes/index.js";
 
@@ -42,7 +43,7 @@ export function createApp(): Express {
     next();
   });
 
-  app.use("/api/v1", createApiRouter());
+  app.use("/api/v1", apiReadRateLimiter, createApiRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);
