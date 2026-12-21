@@ -1,13 +1,15 @@
 "use client";
 
 import type {
+  ComparisonDetail,
+  ComparisonSummary,
   DocumentVersionDetail,
   DocumentVersionSummary,
   ProjectSummary,
 } from "@briefline/contracts";
-import { ArrowLeft, FileText, History } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileDiff, FileText, History } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DocumentComparisonPreview } from "@/components/documents/document-comparison-preview";
@@ -25,15 +27,18 @@ import { cn } from "@/lib/utils";
 
 export default function ProjectDetailPage() {
   const params = useParams<{ projectId: string }>();
+  const router = useRouter();
   const projectId = params.projectId;
   const { can } = useAuth();
 
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [versions, setVersions] = useState<DocumentVersionSummary[]>([]);
+  const [comparisons, setComparisons] = useState<ComparisonSummary[]>([]);
   const [previewNew, setPreviewNew] = useState<DocumentVersionDetail | null>(null);
   const [previewOld, setPreviewOld] = useState<DocumentVersionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadPreviewPair = useCallback(
@@ -64,12 +69,14 @@ export default function ProjectDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [projectData, versionData] = await Promise.all([
+      const [projectData, versionData, comparisonData] = await Promise.all([
         apiRequest<ProjectSummary>(`/projects/${projectId}`),
         apiRequest<DocumentVersionSummary[]>(`/projects/${projectId}/versions`),
+        apiRequest<ComparisonSummary[]>(`/projects/${projectId}/comparisons`),
       ]);
       setProject(projectData);
       setVersions(versionData);
+      setComparisons(comparisonData);
       await loadPreviewPair(versionData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this project.");
@@ -104,6 +111,35 @@ export default function ProjectDetailPage() {
       toast.error(message);
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleRunComparison() {
+    if (!previewOld || !previewNew) {
+      return;
+    }
+    setComparing(true);
+    try {
+      const result = await apiRequest<ComparisonDetail>("/comparisons", {
+        method: "POST",
+        body: {
+          projectId,
+          oldVersionId: previewOld.id,
+          newVersionId: previewNew.id,
+        },
+      });
+      if (result.status === "FAILED") {
+        toast.warning("Comparison saved with a recoverable AI error. Opening details.");
+      } else {
+        toast.success(`Comparison v${result.oldVersionNumber} → v${result.newVersionNumber} ready.`);
+      }
+      router.push(`/comparisons/${result.id}`);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError ? err.message : "Could not start comparison.";
+      toast.error(message);
+    } finally {
+      setComparing(false);
     }
   }
 
@@ -143,7 +179,7 @@ export default function ProjectDetailPage() {
   if (error || !project) {
     return (
       <div className="flex flex-col gap-4">
-        <Button asChild variant="ghost" size="sm" className="w-fit">
+        <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
           <Link href="/projects">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to projects
@@ -163,6 +199,7 @@ export default function ProjectDetailPage() {
   }
 
   const canUpload = can("document:upload");
+  const canCompare = can("comparison:create");
 
   return (
     <div className="flex flex-col gap-6">
@@ -208,8 +245,17 @@ export default function ProjectDetailPage() {
       <section aria-label="Document preview" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-text-primary">Document preview</h2>
-          {previewOld && previewNew ? (
-            <Badge variant="neutral">AI comparison queued in Phase 3</Badge>
+          {canCompare && previewOld && previewNew ? (
+            <Button
+              size="sm"
+              onClick={() => void handleRunComparison()}
+              disabled={comparing}
+            >
+              <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
+              {comparing
+                ? "Analyzing..."
+                : `Compare v${previewOld.versionNumber} → v${previewNew.versionNumber}`}
+            </Button>
           ) : null}
         </div>
 
@@ -227,6 +273,56 @@ export default function ProjectDetailPage() {
           />
         )}
       </section>
+
+      {comparisons.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <FileDiff className="h-4 w-4 text-text-secondary" aria-hidden="true" />
+              <CardTitle>Comparisons</CardTitle>
+            </div>
+            <CardDescription>
+              Open a comparison to inspect line diffs, AI findings, and source evidence.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {comparisons.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/comparisons/${item.id}`}
+                    className="flex flex-col gap-2 bg-surface px-4 py-3 transition-colors hover:bg-surface-subtle/60 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          item.status === "COMPLETED"
+                            ? "approved"
+                            : item.status === "FAILED"
+                              ? "error"
+                              : "pending"
+                        }
+                      >
+                        {item.status}
+                      </Badge>
+                      <span className="text-sm font-medium text-text-primary">
+                        v{item.oldVersionNumber} → v{item.newVersionNumber}
+                      </span>
+                      <span className="text-xs text-text-secondary">
+                        {item.changeCount} {item.changeCount === 1 ? "change" : "changes"}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-sage-strong">
+                      View analysis
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

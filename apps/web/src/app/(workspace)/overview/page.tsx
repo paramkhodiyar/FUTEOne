@@ -121,10 +121,10 @@ export default function OverviewPage() {
         <Card className="md:col-span-2 lg:col-span-1">
           <CardHeader>
             <CardTitle>Next Phase</CardTitle>
-            <CardDescription>AI comparison and evidence highlighting</CardDescription>
+            <CardDescription>Reviewer approval and decision history</CardDescription>
           </CardHeader>
           <CardContent>
-            <Badge variant="pending">Phase 3 queued</Badge>
+            <Badge variant="pending">Phase 4 queued</Badge>
           </CardContent>
         </Card>
       </section>
