@@ -7,11 +7,14 @@ import { fileURLToPath } from "node:url";
 import { getEnv } from "../config/env.js";
 import { closeDatabasePool, getDatabasePool } from "../infrastructure/database/pool.js";
 import { privateStorage } from "../infrastructure/storage/local-storage.js";
+import { recordAuditEvent } from "../modules/audit/audit.repository.js";
 import { DEMO_ACCOUNTS } from "../modules/auth/demo-accounts.js";
 import { hashPassword } from "../modules/auth/password.js";
 import { computeDeterministicDiff } from "../modules/comparisons/diff.js";
-import { recordAuditEvent } from "../modules/audit/audit.repository.js";
-import { createApprovalNotifications } from "../modules/notifications/notification.repository.js";
+import {
+  createApprovalNotifications,
+  createRejectionNotifications,
+} from "../modules/notifications/notification.repository.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE_DIR = path.resolve(__dirname, "../../sample-briefs");
@@ -27,6 +30,19 @@ interface SeedProject {
   name: string;
   slug: string;
   description: string;
+}
+
+interface SeedChangeSpec {
+  field: string;
+  oldValue: string;
+  newValue: string;
+  evidenceOld: string;
+  evidenceNew: string;
+  departments: Department[];
+  suggestedAction: string;
+  impactType: "EXPLICIT" | "INFERRED";
+  reviewStatus: "APPROVED" | "REJECTED" | "PENDING";
+  decisionComment?: string;
 }
 
 const SEED_ORGANISATIONS: readonly SeedOrg[] = [
@@ -56,6 +72,12 @@ const SEED_PROJECTS: readonly SeedProject[] = [
     name: "Cedar Heights",
     slug: "cedar-heights",
     description: "Residential development brief revision tracking.",
+  },
+  {
+    orgSlug: "alpha",
+    name: "Harbor Pavilion",
+    slug: "harbor-pavilion",
+    description: "Waterfront mixed-use brief (fictional demo dataset).",
   },
   {
     orgSlug: "beta",
@@ -122,6 +144,131 @@ async function ensureSeedVersion(
     ],
   );
   return { id: inserted.rows[0]!.id, text };
+}
+
+async function ensureSeedComparison(
+  client: pg.PoolClient,
+  params: {
+    organisationId: string;
+    projectId: string;
+    projectName: string;
+    oldVersion: { id: string; text: string };
+    newVersion: { id: string; text: string };
+    summary: string;
+    designerId: string;
+    reviewerId: string;
+    changes: SeedChangeSpec[];
+  },
+): Promise<void> {
+  const existing = await client.query<{ id: string }>(
+    `SELECT id FROM comparisons
+     WHERE project_id = $1 AND old_version_id = $2 AND new_version_id = $3
+     LIMIT 1`,
+    [params.projectId, params.oldVersion.id, params.newVersion.id],
+  );
+  if (existing.rows[0]) {
+    return;
+  }
+
+  const diffLines = computeDeterministicDiff(params.oldVersion.text, params.newVersion.text);
+  const comparisonId = (
+    await client.query<{ id: string }>(
+      `INSERT INTO comparisons (
+         organisation_id, project_id, old_version_id, new_version_id,
+         status, summary, diff_lines, ai_model, attempt_count, created_by_id, completed_at
+       )
+       VALUES ($1, $2, $3, $4, 'COMPLETED', $5, $6::jsonb, 'manual-verification', 1, $7, NOW())
+       RETURNING id`,
+      [
+        params.organisationId,
+        params.projectId,
+        params.oldVersion.id,
+        params.newVersion.id,
+        params.summary,
+        JSON.stringify(diffLines),
+        params.designerId,
+      ],
+    )
+  ).rows[0]!.id;
+
+  for (const change of params.changes) {
+    const changeId = (
+      await client.query<{ id: string }>(
+        `INSERT INTO detected_changes (
+           organisation_id, project_id, comparison_id, field, change_kind,
+           old_value, new_value, evidence_old, evidence_new, evidence_verified,
+           affected_departments, suggested_action, impact_type, review_status
+         )
+         VALUES ($1, $2, $3, $4, 'MODIFIED', $5, $6, $7, $8, TRUE, $9::text[], $10, $11, $12)
+         RETURNING id`,
+        [
+          params.organisationId,
+          params.projectId,
+          comparisonId,
+          change.field,
+          change.oldValue,
+          change.newValue,
+          change.evidenceOld,
+          change.evidenceNew,
+          change.departments,
+          change.suggestedAction,
+          change.impactType,
+          change.reviewStatus,
+        ],
+      )
+    ).rows[0]!.id;
+
+    if (change.reviewStatus === "APPROVED" || change.reviewStatus === "REJECTED") {
+      const comment = change.decisionComment ?? null;
+      const decisionId = (
+        await client.query<{ id: string }>(
+          `INSERT INTO review_decisions (organisation_id, change_id, reviewer_id, decision, comment)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id`,
+          [params.organisationId, changeId, params.reviewerId, change.reviewStatus, comment],
+        )
+      ).rows[0]!.id;
+
+      let notificationsCreated = 0;
+      if (change.reviewStatus === "APPROVED") {
+        notificationsCreated = await createApprovalNotifications(client, {
+          organisationId: params.organisationId,
+          changeId,
+          projectName: params.projectName,
+          field: change.field,
+          oldValue: change.oldValue,
+          newValue: change.newValue,
+          affectedDepartments: change.departments,
+          comment,
+        });
+      } else if (comment) {
+        notificationsCreated = await createRejectionNotifications(client, {
+          organisationId: params.organisationId,
+          changeId,
+          projectName: params.projectName,
+          field: change.field,
+          comment,
+        });
+      }
+
+      await recordAuditEvent(client, {
+        organisationId: params.organisationId,
+        actorId: params.reviewerId,
+        eventType: change.reviewStatus === "APPROVED" ? "CHANGE_APPROVED" : "CHANGE_REJECTED",
+        targetType: "detected_change",
+        targetReference: changeId,
+        metadata: {
+          decisionId,
+          projectId: params.projectId,
+          field: change.field,
+          decision: change.reviewStatus,
+          affectedDepartments: change.departments,
+          notificationsCreated,
+          seeded: true,
+        },
+      });
+    }
+  }
 }
 
 async function seed(): Promise<void> {
@@ -191,78 +338,64 @@ async function seed(): Promise<void> {
 
     const alphaOrgId = orgIdBySlug.get("alpha")!;
     const betaOrgId = orgIdBySlug.get("beta")!;
-    const alphaProjectId = projectIdByKey.get("alpha:cedar-heights")!;
-    const betaProjectId = projectIdByKey.get("beta:maple-court")!;
+    const cedarId = projectIdByKey.get("alpha:cedar-heights")!;
+    const harborId = projectIdByKey.get("alpha:harbor-pavilion")!;
+    const mapleId = projectIdByKey.get("beta:maple-court")!;
     const alphaDesignerId = userIdByEmail.get("alpha-designer@alpha.example")!;
     const alphaReviewerId = userIdByEmail.get("alpha-reviewer@alpha.example")!;
     const betaReviewerId = userIdByEmail.get("beta-reviewer@beta.example")!;
 
-    const alphaV1 = await ensureSeedVersion(client, {
+    const cedarV1 = await ensureSeedVersion(client, {
       organisationId: alphaOrgId,
-      projectId: alphaProjectId,
+      projectId: cedarId,
       versionNumber: 1,
       fileName: "alpha-cedar-heights-v1.txt",
-      storageKey: `seed/alpha/cedar-heights-v1.txt`,
+      storageKey: "seed/alpha/cedar-heights-v1.txt",
       uploadedById: alphaDesignerId,
     });
-    const alphaV2 = await ensureSeedVersion(client, {
+    const cedarV2 = await ensureSeedVersion(client, {
       organisationId: alphaOrgId,
-      projectId: alphaProjectId,
+      projectId: cedarId,
       versionNumber: 2,
       fileName: "alpha-cedar-heights-v2.txt",
-      storageKey: `seed/alpha/cedar-heights-v2.txt`,
+      storageKey: "seed/alpha/cedar-heights-v2.txt",
+      uploadedById: alphaDesignerId,
+    });
+    const harborV1 = await ensureSeedVersion(client, {
+      organisationId: alphaOrgId,
+      projectId: harborId,
+      versionNumber: 1,
+      fileName: "alpha-harbor-pavilion-v1.txt",
+      storageKey: "seed/alpha/harbor-pavilion-v1.txt",
+      uploadedById: alphaDesignerId,
+    });
+    const harborV2 = await ensureSeedVersion(client, {
+      organisationId: alphaOrgId,
+      projectId: harborId,
+      versionNumber: 2,
+      fileName: "alpha-harbor-pavilion-v2.txt",
+      storageKey: "seed/alpha/harbor-pavilion-v2.txt",
       uploadedById: alphaDesignerId,
     });
     await ensureSeedVersion(client, {
       organisationId: betaOrgId,
-      projectId: betaProjectId,
+      projectId: mapleId,
       versionNumber: 1,
       fileName: "beta-maple-court-v1.txt",
-      storageKey: `seed/beta/maple-court-v1.txt`,
+      storageKey: "seed/beta/maple-court-v1.txt",
       uploadedById: betaReviewerId,
     });
 
-    const existingComparison = await client.query<{ id: string }>(
-      `SELECT id FROM comparisons
-       WHERE project_id = $1 AND old_version_id = $2 AND new_version_id = $3
-       LIMIT 1`,
-      [alphaProjectId, alphaV1.id, alphaV2.id],
-    );
-
-    if (!existingComparison.rows[0]) {
-      const diffLines = computeDeterministicDiff(alphaV1.text, alphaV2.text);
-      const comparisonId = (
-        await client.query<{ id: string }>(
-          `INSERT INTO comparisons (
-             organisation_id, project_id, old_version_id, new_version_id,
-             status, summary, diff_lines, ai_model, attempt_count, created_by_id, completed_at
-           )
-           VALUES ($1, $2, $3, $4, 'COMPLETED', $5, $6::jsonb, 'manual-verification', 1, $7, NOW())
-           RETURNING id`,
-          [
-            alphaOrgId,
-            alphaProjectId,
-            alphaV1.id,
-            alphaV2.id,
-            "Three updates traced between Cedar Heights v1 and v2. Apartment mix is unchanged.",
-            JSON.stringify(diffLines),
-            alphaDesignerId,
-          ],
-        )
-      ).rows[0]!.id;
-
-      const seedChanges: Array<{
-        field: string;
-        oldValue: string;
-        newValue: string;
-        evidenceOld: string;
-        evidenceNew: string;
-        departments: Department[];
-        suggestedAction: string;
-        impactType: "EXPLICIT" | "INFERRED";
-        reviewStatus: "APPROVED" | "PENDING";
-        decisionComment?: string;
-      }> = [
+    await ensureSeedComparison(client, {
+      organisationId: alphaOrgId,
+      projectId: cedarId,
+      projectName: "Cedar Heights",
+      oldVersion: cedarV1,
+      newVersion: cedarV2,
+      summary: "Three updates traced between Cedar Heights v1 and v2. Apartment mix is unchanged.",
+      designerId: alphaDesignerId,
+      reviewerId: alphaReviewerId,
+      changes: [
         {
           field: "Entrance facade",
           oldValue: "limestone",
@@ -300,78 +433,62 @@ async function seed(): Promise<void> {
           impactType: "INFERRED",
           reviewStatus: "PENDING",
         },
-      ];
+      ],
+    });
 
-      for (const change of seedChanges) {
-        const changeId = (
-          await client.query<{ id: string }>(
-            `INSERT INTO detected_changes (
-               organisation_id, project_id, comparison_id, field, change_kind,
-               old_value, new_value, evidence_old, evidence_new, evidence_verified,
-               affected_departments, suggested_action, impact_type, review_status
-             )
-             VALUES ($1, $2, $3, $4, 'MODIFIED', $5, $6, $7, $8, TRUE, $9::text[], $10, $11, $12)
-             RETURNING id`,
-            [
-              alphaOrgId,
-              alphaProjectId,
-              comparisonId,
-              change.field,
-              change.oldValue,
-              change.newValue,
-              change.evidenceOld,
-              change.evidenceNew,
-              change.departments,
-              change.suggestedAction,
-              change.impactType,
-              change.reviewStatus,
-            ],
-          )
-        ).rows[0]!.id;
-
-        if (change.reviewStatus === "APPROVED") {
-          const decisionId = (
-            await client.query<{ id: string }>(
-              `INSERT INTO review_decisions (organisation_id, change_id, reviewer_id, decision, comment)
-               VALUES ($1, $2, $3, 'APPROVED', $4)
-               RETURNING id`,
-              [alphaOrgId, changeId, alphaReviewerId, change.decisionComment ?? "Approved."],
-            )
-          ).rows[0]!.id;
-
-          const notificationsCreated = await createApprovalNotifications(client, {
-            organisationId: alphaOrgId,
-            changeId,
-            projectName: "Cedar Heights",
-            field: change.field,
-            oldValue: change.oldValue,
-            newValue: change.newValue,
-            affectedDepartments: change.departments,
-          });
-
-          await recordAuditEvent(client, {
-            organisationId: alphaOrgId,
-            actorId: alphaReviewerId,
-            eventType: "CHANGE_APPROVED",
-            targetType: "detected_change",
-            targetReference: changeId,
-            metadata: {
-              decisionId,
-              projectId: alphaProjectId,
-              field: change.field,
-              decision: "APPROVED",
-              affectedDepartments: change.departments,
-              notificationsCreated,
-              seeded: true,
-            },
-          });
-        }
-      }
-    }
+    await ensureSeedComparison(client, {
+      organisationId: alphaOrgId,
+      projectId: harborId,
+      projectName: "Harbor Pavilion",
+      oldVersion: harborV1,
+      newVersion: harborV2,
+      summary:
+        "Three updates traced between Harbor Pavilion v1 and v2. Landscape theme is unchanged.",
+      designerId: alphaDesignerId,
+      reviewerId: alphaReviewerId,
+      changes: [
+        {
+          field: "Lobby glazing",
+          oldValue: "clear low-iron glass",
+          newValue: "bronze tinted glass",
+          evidenceOld: "Lobby glazing: clear low-iron glass.",
+          evidenceNew: "Lobby glazing: bronze tinted glass.",
+          departments: ["DESIGN", "MARKETING"],
+          suggestedAction: "Update interior lobby renders and lighting notes for brochures.",
+          impactType: "EXPLICIT",
+          reviewStatus: "APPROVED",
+          decisionComment: "Matches the solar-control facade specification.",
+        },
+        {
+          field: "Rooftop lounge hours",
+          oldValue: "8 AM to 10 PM",
+          newValue: "7 AM to 11 PM",
+          evidenceOld: "Rooftop lounge hours: 8 AM to 10 PM.",
+          evidenceNew: "Rooftop lounge hours: 7 AM to 11 PM.",
+          departments: ["MARKETING", "SALES"],
+          suggestedAction: "Hold FAQ updates until municipal noise permit clears.",
+          impactType: "INFERRED",
+          reviewStatus: "REJECTED",
+          decisionComment:
+            "Municipal permit caps evening hours at 10 PM — revert this in v3 before republishing.",
+        },
+        {
+          field: "Visitor parking bays",
+          oldValue: "24 spaces",
+          newValue: "32 spaces",
+          evidenceOld: "Visitor parking bays: 24 spaces.",
+          evidenceNew: "Visitor parking bays: 32 spaces.",
+          departments: ["SALES"],
+          suggestedAction: "Update buyer parking sheet and site arrival map.",
+          impactType: "EXPLICIT",
+          reviewStatus: "PENDING",
+        },
+      ],
+    });
 
     await client.query("COMMIT");
     console.warn(
-      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_PROJECTS.length} projects, ${DEMO_ACCOUNTS.length} accounts, sample briefs, comparison, changes, and approval alerts.`,
+      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_PROJECTS.length} projects, ${DEMO_ACCOUNTS.length} accounts, sample briefs, comparisons, changes, and alerts.`,
     );
   } catch (err) {
     await client.query("ROLLBACK");
