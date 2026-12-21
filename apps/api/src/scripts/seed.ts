@@ -13,6 +13,7 @@ import { hashPassword } from "../modules/auth/password.js";
 import { computeDeterministicDiff } from "../modules/comparisons/diff.js";
 import {
   createApprovalNotifications,
+  createPendingReviewNotifications,
   createRejectionNotifications,
 } from "../modules/notifications/notification.repository.js";
 
@@ -272,6 +273,19 @@ async function ensureSeedComparison(
           notificationsCreated,
           seeded: true,
         },
+      });
+    } else if (change.reviewStatus === "PENDING") {
+      await createPendingReviewNotifications(client, {
+        organisationId: params.organisationId,
+        projectName: params.projectName,
+        changes: [
+          {
+            id: changeId,
+            field: change.field,
+            oldValue: change.oldValue,
+            newValue: change.newValue,
+          },
+        ],
       });
     }
   }

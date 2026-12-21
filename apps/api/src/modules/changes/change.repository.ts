@@ -14,6 +14,7 @@ import { getDatabasePool } from "../../infrastructure/database/pool.js";
 import { recordAuditEvent } from "../audit/audit.repository.js";
 import {
   createApprovalNotifications,
+  createReapprovalNotifications,
   createRejectionNotifications,
 } from "../notifications/notification.repository.js";
 
@@ -565,6 +566,20 @@ export async function linkCorrectedVersionToChange(params: {
        WHERE organisation_id = $1 AND id = $2`,
       [params.organisationId, params.changeId, params.versionId, params.priority, params.note],
     );
+
+    const projectResult = await client.query<{ name: string }>(
+      `SELECT name FROM projects WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+      [params.organisationId, change.project_id],
+    );
+    await createReapprovalNotifications(client, {
+      organisationId: params.organisationId,
+      changeId: params.changeId,
+      projectName: projectResult.rows[0]?.name ?? "Project",
+      field: change.field,
+      versionNumber: version.version_number,
+      priority: params.priority,
+      note: params.note,
+    });
 
     await recordAuditEvent(client, {
       organisationId: params.organisationId,

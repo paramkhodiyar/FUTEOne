@@ -10,6 +10,7 @@ import type {
   ReviewStatus,
 } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
+import { createPendingReviewNotifications } from "../notifications/notification.repository.js";
 import type { ValidatedDetectedChange } from "./evidence-validator.js";
 
 interface ComparisonSummaryRow {
@@ -343,8 +344,20 @@ export async function saveComparisonCompleted(params: {
       [params.organisationId, params.comparisonId],
     );
 
+    const insertedChanges: Array<{
+      id: string;
+      field: string;
+      oldValue: string | null;
+      newValue: string | null;
+    }> = [];
+
     for (const change of params.changes) {
-      await client.query(
+      const inserted = await client.query<{
+        id: string;
+        field: string;
+        old_value: string | null;
+        new_value: string | null;
+      }>(
         `INSERT INTO detected_changes (
            organisation_id,
            project_id,
@@ -361,7 +374,8 @@ export async function saveComparisonCompleted(params: {
            impact_type,
            review_status
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12, $13, 'PENDING')`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12, $13, 'PENDING')
+         RETURNING id, field, old_value, new_value`,
         [
           params.organisationId,
           params.projectId,
@@ -378,6 +392,27 @@ export async function saveComparisonCompleted(params: {
           change.impactType,
         ],
       );
+      const row = inserted.rows[0];
+      if (row) {
+        insertedChanges.push({
+          id: row.id,
+          field: row.field,
+          oldValue: row.old_value,
+          newValue: row.new_value,
+        });
+      }
+    }
+
+    if (insertedChanges.length > 0) {
+      const projectResult = await client.query<{ name: string }>(
+        `SELECT name FROM projects WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+        [params.organisationId, params.projectId],
+      );
+      await createPendingReviewNotifications(client, {
+        organisationId: params.organisationId,
+        projectName: projectResult.rows[0]?.name ?? "Project",
+        changes: insertedChanges,
+      });
     }
 
     await client.query(

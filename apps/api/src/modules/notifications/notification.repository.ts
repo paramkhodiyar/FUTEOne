@@ -7,7 +7,7 @@ type Queryable = Pick<pg.Pool, "query"> | Pick<pg.PoolClient, "query">;
 interface NotificationRow {
   id: string;
   change_id: string;
-  type: "CHANGE_APPROVED" | "CHANGE_REJECTED";
+  type: "CHANGE_APPROVED" | "CHANGE_REJECTED" | "CHANGE_PENDING_REVIEW" | "REAPPROVAL_REQUESTED";
   title: string;
   body: string;
   read_at: Date | null;
@@ -100,6 +100,85 @@ export async function createRejectionNotifications(
      WHERE u.organisation_id = $1
        AND u.role = 'DESIGNER'
      ON CONFLICT (user_id, change_id, type) DO NOTHING`,
+    [params.organisationId, params.changeId, title, body],
+  );
+
+  return result.rowCount ?? 0;
+}
+
+export async function createPendingReviewNotifications(
+  db: Queryable,
+  params: {
+    organisationId: string;
+    projectName: string;
+    changes: Array<{
+      id: string;
+      field: string;
+      oldValue: string | null;
+      newValue: string | null;
+    }>;
+  },
+): Promise<number> {
+  if (params.changes.length === 0) {
+    return 0;
+  }
+
+  let total = 0;
+  for (const change of params.changes) {
+    const title = `Pending review: ${change.field} (${params.projectName})`;
+    const transition =
+      change.oldValue && change.newValue
+        ? `"${change.oldValue}" → "${change.newValue}"`
+        : change.newValue
+          ? `Added "${change.newValue}"`
+          : change.oldValue
+            ? `Removed "${change.oldValue}"`
+            : "New revision detected";
+    const body = `${transition}. Ready for Reviewer decision in Approvals.`;
+
+    const result = await db.query(
+      `INSERT INTO notifications (organisation_id, user_id, change_id, type, title, body)
+       SELECT $1, u.id, $2, 'CHANGE_PENDING_REVIEW', $3, $4
+       FROM users u
+       WHERE u.organisation_id = $1
+         AND u.role = 'REVIEWER'
+       ON CONFLICT (user_id, change_id, type) DO NOTHING`,
+      [params.organisationId, change.id, title, body],
+    );
+    total += result.rowCount ?? 0;
+  }
+
+  return total;
+}
+
+export async function createReapprovalNotifications(
+  db: Queryable,
+  params: {
+    organisationId: string;
+    changeId: string;
+    projectName: string;
+    field: string;
+    versionNumber: number;
+    priority: number;
+    note: string | null;
+  },
+): Promise<number> {
+  const title = `Reapproval [P${params.priority}]: ${params.field} (${params.projectName})`;
+  const body = params.note
+    ? `Designer uploaded v${params.versionNumber}. Fix note: ${params.note}`
+    : `Designer uploaded corrected version v${params.versionNumber}. Ready for reapproval.`;
+
+  const result = await db.query(
+    `INSERT INTO notifications (organisation_id, user_id, change_id, type, title, body)
+     SELECT $1, u.id, $2, 'REAPPROVAL_REQUESTED', $3, $4
+     FROM users u
+     WHERE u.organisation_id = $1
+       AND u.role = 'REVIEWER'
+     ON CONFLICT (user_id, change_id, type) DO UPDATE
+       SET title = EXCLUDED.title,
+           body = EXCLUDED.body,
+           read_at = NULL,
+           created_at = NOW()`,
     [params.organisationId, params.changeId, title, body],
   );
 
