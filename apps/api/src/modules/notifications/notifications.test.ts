@@ -312,4 +312,37 @@ describe("Phase 5: transactional notifications, read state, and dashboard KPIs",
     expect(marketingDash.body.data.kpis.unreadAlertCount).toBe(1);
     expect(marketingDash.body.data.recentChanges).toHaveLength(1);
   });
+
+  it("notifies Reviewers when a Designer submits rework for reapproval", async () => {
+    const designer = await loginAs(emails.alphaDesigner);
+    const reviewer = await loginAs(emails.alphaReviewer);
+    const beta = await loginAs(emails.betaReviewer);
+
+    const vRes = await getDatabasePool().query<{ id: string }>(
+      `SELECT id FROM document_versions WHERE organisation_id = $1 LIMIT 1`,
+      [alphaOrgId],
+    );
+    const versionId = vRes.rows[0]!.id;
+
+    const resolveRes = await request(app)
+      .post(`/api/v1/changes/${rejectChangeId}/resolve`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({ versionId, priority: 1, note: "Fixed opening date per leadership note." });
+    expect(resolveRes.status).toBe(200);
+
+    const reviewerInbox = await request(app)
+      .get("/api/v1/notifications")
+      .set("Cookie", reviewer.sessionCookie);
+    expect(reviewerInbox.status).toBe(200);
+    expect(reviewerInbox.body.data).toHaveLength(1);
+    expect(reviewerInbox.body.data[0].type).toBe("REAPPROVAL_REQUESTED");
+    expect(reviewerInbox.body.data[0].title).toContain("[P1]");
+    expect(reviewerInbox.body.data[0].body).toContain("Fixed opening date per leadership note.");
+
+    const betaInbox = await request(app)
+      .get("/api/v1/notifications")
+      .set("Cookie", beta.sessionCookie);
+    expect(betaInbox.body.data).toHaveLength(0);
+  });
 });
