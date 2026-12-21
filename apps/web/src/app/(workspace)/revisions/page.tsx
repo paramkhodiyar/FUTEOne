@@ -304,142 +304,152 @@ export default function RevisionsPage() {
               refreshing ? "opacity-50" : "animate-futeone-page-enter",
             )}
           >
-          {items.map((item) => {
-            const isArchived = Boolean(item.closedAt);
-            const hasRework = Boolean(item.resolvedByVersionId);
+            {items.map((item) => {
+              const isArchived = Boolean(item.closedAt);
+              const hasRework = Boolean(item.resolvedByVersionId);
 
-            return (
-              <Card
-                key={item.id}
-                className={cn(
-                  "min-w-0 transition-all",
-                  isArchived
-                    ? "border-dashed border-border bg-surface-subtle/50 opacity-75 hover:opacity-95"
-                    : "border-error/30 bg-surface hover:border-sage",
-                )}
-              >
-                <CardHeader className="pb-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs text-text-secondary">
-                        <strong className="font-medium text-text-primary">
-                          {item.projectName}
-                        </strong>{" "}
-                        · v{item.oldVersionNumber} → v{item.newVersionNumber}
+              return (
+                <Card
+                  key={item.id}
+                  className={cn(
+                    "min-w-0 transition-all",
+                    isArchived
+                      ? "border-dashed border-border bg-surface-subtle/50 opacity-75 hover:opacity-95"
+                      : "border-error/30 bg-surface hover:border-sage",
+                  )}
+                >
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs text-text-secondary">
+                          <strong className="font-medium text-text-primary">
+                            {item.projectName}
+                          </strong>{" "}
+                          · v{item.oldVersionNumber} → v{item.newVersionNumber}
+                        </p>
+                        <CardTitle className="mt-0.5 text-base">{item.field}</CardTitle>
+                        <CardDescription className="mt-1">
+                          {item.oldValue ?? "Not present"} →{" "}
+                          <span className="font-medium text-text-primary">
+                            {item.newValue ?? "Removed"}
+                          </span>
+                        </CardDescription>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {hasRework ? <PriorityBadge priority={item.priority} /> : null}
+                        {isArchived ? (
+                          <Badge variant="neutral">
+                            <Archive className="h-3 w-3" aria-hidden="true" />
+                            Closed · Archived
+                          </Badge>
+                        ) : hasRework ? (
+                          <Badge variant="pending">
+                            <Upload className="h-3 w-3" aria-hidden="true" />
+                            In Reapprovals · v{item.resolvedByVersionNumber}
+                          </Badge>
+                        ) : (
+                          <Badge variant="error">
+                            <MessageSquareWarning className="h-3 w-3" aria-hidden="true" />
+                            Needs rework
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="space-y-3 pt-0">
+                    {item.latestDecision?.comment ? (
+                      <div
+                        className={cn(
+                          "rounded-md border px-3.5 py-2.5 text-xs leading-relaxed",
+                          isArchived
+                            ? "border-border bg-surface/70 text-text-secondary"
+                            : "border-error/30 bg-error-soft text-error",
+                        )}
+                      >
+                        <strong className="font-semibold">
+                          {item.latestDecision.decision === "REJECTED"
+                            ? `Rejected by ${item.latestDecision.reviewerName}: `
+                            : `${item.latestDecision.reviewerName}: `}
+                        </strong>
+                        {item.latestDecision.comment}
+                      </div>
+                    ) : null}
+
+                    {item.designerNote ? (
+                      <p className="rounded-md border border-sage/40 bg-sage-soft/50 px-3 py-2 text-xs text-sage-strong">
+                        <strong className="font-semibold">Designer fix note: </strong>
+                        {item.designerNote}
                       </p>
-                      <CardTitle className="mt-0.5 text-base">{item.field}</CardTitle>
-                      <CardDescription className="mt-1">
-                        {item.oldValue ?? "Not present"} →{" "}
-                        <span className="font-medium text-text-primary">
-                          {item.newValue ?? "Removed"}
-                        </span>
-                      </CardDescription>
-                    </div>
+                    ) : null}
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {hasRework ? <PriorityBadge priority={item.priority} /> : null}
-                      {isArchived ? (
-                        <Badge variant="neutral">
-                          <Archive className="h-3 w-3" aria-hidden="true" />
-                          Closed · Archived
-                        </Badge>
-                      ) : hasRework ? (
-                        <Badge variant="pending">
-                          <Upload className="h-3 w-3" aria-hidden="true" />
-                          In Reapprovals · v{item.resolvedByVersionNumber}
-                        </Badge>
-                      ) : (
-                        <Badge variant="error">
-                          <MessageSquareWarning className="h-3 w-3" aria-hidden="true" />
-                          Needs rework
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </CardHeader>
+                    {isArchived && item.closedAt ? (
+                      <p className="text-xs text-text-secondary">
+                        Archived on {new Date(item.closedAt).toLocaleString()}
+                        {item.resolvedByVersionNumber
+                          ? ` · Resolved in v${item.resolvedByVersionNumber}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </CardContent>
 
-                <CardContent className="space-y-3 pt-0">
-                  {item.latestDecision?.comment ? (
-                    <div
-                      className={cn(
-                        "rounded-md border px-3.5 py-2.5 text-xs leading-relaxed",
-                        isArchived
-                          ? "border-border bg-surface/70 text-text-secondary"
-                          : "border-error/30 bg-error-soft text-error",
-                      )}
-                    >
-                      <strong className="font-semibold">
-                        {item.latestDecision.decision === "REJECTED"
-                          ? `Rejected by ${item.latestDecision.reviewerName}: `
-                          : `${item.latestDecision.reviewerName}: `}
-                      </strong>
-                      {item.latestDecision.comment}
-                    </div>
-                  ) : null}
-
-                  {item.designerNote ? (
-                    <p className="rounded-md border border-sage/40 bg-sage-soft/50 px-3 py-2 text-xs text-sage-strong">
-                      <strong className="font-semibold">Designer fix note: </strong>
-                      {item.designerNote}
-                    </p>
-                  ) : null}
-
-                  {isArchived && item.closedAt ? (
-                    <p className="text-xs text-text-secondary">
-                      Archived on {new Date(item.closedAt).toLocaleString()}
-                      {item.resolvedByVersionNumber
-                        ? ` · Resolved in v${item.resolvedByVersionNumber}`
-                        : ""}
-                    </p>
-                  ) : null}
-                </CardContent>
-
-                <CardFooter className="flex-wrap justify-between gap-2 border-t border-border bg-canvas/40 pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" size="sm" className="h-8 bg-surface text-xs">
-                      <Link href={`/comparisons/${item.comparisonId}`}>
-                        <FileDiff className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
-                        Source comparison
-                      </Link>
-                    </Button>
-                    <Button asChild variant="outline" size="sm" className="h-8 bg-surface text-xs">
-                      <Link href={`/changes/${item.id}`}>
-                        <History className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
-                        Details &amp; history
-                      </Link>
-                    </Button>
-                  </div>
-
-                  {!isArchived ? (
+                  <CardFooter className="flex-wrap justify-between gap-2 border-t border-border bg-canvas/40 pt-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      {canUpload ? (
-                        <Button asChild size="sm" variant={hasRework ? "outline" : "default"}>
-                          <Link href={`/changes/${item.id}`}>
-                            {hasRework ? "Review rework" : "Review & re-upload"}
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {canApprove ? (
-                        <Button
-                          size="sm"
-                          disabled={closingId === item.id}
-                          onClick={() => void handleApproveAndClose(item)}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {closingId === item.id
-                            ? "Closing..."
-                            : hasRework
-                              ? `Approve v${item.resolvedByVersionNumber} & close`
-                              : "Close & archive"}
-                        </Button>
-                      ) : null}
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-8 bg-surface text-xs"
+                      >
+                        <Link href={`/comparisons/${item.comparisonId}`}>
+                          <FileDiff className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
+                          Source comparison
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-8 bg-surface text-xs"
+                      >
+                        <Link href={`/changes/${item.id}`}>
+                          <History className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                          Details &amp; history
+                        </Link>
+                      </Button>
                     </div>
-                  ) : null}
-                </CardFooter>
-              </Card>
-            );
-          })}
+
+                    {!isArchived ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canUpload ? (
+                          <Button asChild size="sm" variant={hasRework ? "outline" : "default"}>
+                            <Link href={`/changes/${item.id}`}>
+                              {hasRework ? "Review rework" : "Review & re-upload"}
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        ) : null}
+                        {canApprove ? (
+                          <Button
+                            size="sm"
+                            disabled={closingId === item.id}
+                            onClick={() => void handleApproveAndClose(item)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            {closingId === item.id
+                              ? "Closing..."
+                              : hasRework
+                                ? `Approve v${item.resolvedByVersionNumber} & close`
+                                : "Close & archive"}
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </CardFooter>
+                </Card>
+              );
+            })}
           </section>
 
           <Pagination
