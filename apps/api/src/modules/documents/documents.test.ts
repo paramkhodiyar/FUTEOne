@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { crc32 } from "node:zlib";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app.js";
@@ -41,6 +42,84 @@ function buildMinimalTextPdf(text: string): Buffer {
   }
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(pdf, "utf8");
+}
+
+function buildMinimalDocx(text: string): Buffer {
+  const xmlEscaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const entries = [
+    {
+      name: "[Content_Types].xml",
+      data: Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+          "</Types>",
+        "utf8",
+      ),
+    },
+    {
+      name: "_rels/.rels",
+      data: Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+          "</Relationships>",
+        "utf8",
+      ),
+    },
+    {
+      name: "word/document.xml",
+      data: Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+          `<w:body><w:p><w:r><w:t>${xmlEscaped}</w:t></w:r></w:p></w:body></w:document>`,
+        "utf8",
+      ),
+    },
+  ];
+
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, "utf8");
+    const checksum = crc32(entry.data) >>> 0;
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt32LE(checksum, 14);
+    localHeader.writeUInt32LE(entry.data.length, 18);
+    localHeader.writeUInt32LE(entry.data.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+
+    localParts.push(localHeader, nameBuf, entry.data);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt32LE(checksum, 16);
+    centralHeader.writeUInt32LE(entry.data.length, 20);
+    centralHeader.writeUInt32LE(entry.data.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt32LE(offset, 42);
+
+    centralParts.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + entry.data.length;
+  }
+
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+
+  return Buffer.concat([...localParts, ...centralParts, eocd]);
 }
 
 function extractCookie(headers: string[] | undefined, name: string): string | null {
@@ -357,5 +436,41 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
       .get(`/api/v1/projects/${alphaProjectId}/versions/${randomUUID()}/download`)
       .set("Cookie", designer.sessionCookie);
     expect(missingDownload.status).toBe(404);
+  });
+
+  it("parses valid .docx uploads and rejects corrupted .docx files", async () => {
+    const designer = await loginAs(emails.alphaDesigner);
+    const docxBuffer = buildMinimalDocx("Orchard Terrace DOCX addendum: solar array 150 kW.");
+
+    const uploadRes = await request(app)
+      .post(`/api/v1/projects/${alphaProjectId}/versions`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .attach("file", docxBuffer, {
+        filename: "orchard-addendum.docx",
+        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+    expect(uploadRes.status).toBe(201);
+    expect(uploadRes.body.data.extractedText).toContain("solar array 150 kW");
+    expect(uploadRes.body.data.mimeType).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
+
+    const downloadRes = await request(app)
+      .get(`/api/v1/projects/${alphaProjectId}/versions/${uploadRes.body.data.id}/download`)
+      .set("Cookie", designer.sessionCookie);
+    expect(downloadRes.status).toBe(200);
+    expect(downloadRes.headers["x-content-type-options"]).toBe("nosniff");
+    expect(downloadRes.headers["content-disposition"]).toContain("orchard-addendum.docx");
+
+    const fakeDocx = await request(app)
+      .post(`/api/v1/projects/${alphaProjectId}/versions`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .attach("file", Buffer.from("not a zip archive"), {
+        filename: "broken.docx",
+        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+    expect(fakeDocx.status).toBe(400);
   });
 });

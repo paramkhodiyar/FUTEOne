@@ -10,6 +10,7 @@ import { resetEnvCacheForTest } from "../../config/env.js";
 import { closeDatabasePool, getDatabasePool } from "../../infrastructure/database/pool.js";
 import { applyMigrationsToTestDb, getSafeTestDatabaseUrl } from "../../test/test-db.js";
 import { hashPassword } from "../auth/password.js";
+import { escapeCsvCell } from "./change.service.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../../../.env"), quiet: true });
@@ -348,5 +349,39 @@ describe("Phase 4: approvals, atomic transitions, audit log, and department feed
       .set("Cookie", reviewer.sessionCookie);
     expect(reviewerAudit.status).toBe(200);
     expect(reviewerAudit.body.data.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("exports filtered CSV respecting RBAC, tenant isolation, and formula escaping", async () => {
+    const reviewer = await loginAs(emails.alphaReviewer);
+    const marketing = await loginAs(emails.alphaMarketing);
+    const beta = await loginAs(emails.betaReviewer);
+
+    const reviewerCsv = await request(app)
+      .get("/api/v1/changes/export")
+      .set("Cookie", reviewer.sessionCookie);
+    expect(reviewerCsv.status).toBe(200);
+    expect(reviewerCsv.headers["content-type"]).toContain("text/csv");
+    expect(reviewerCsv.headers["content-disposition"]).toContain("attachment;");
+    expect(reviewerCsv.headers["x-content-type-options"]).toBe("nosniff");
+    expect(reviewerCsv.text).toContain("Entrance facade");
+    expect(reviewerCsv.text).toContain("REJECTED");
+    expect(reviewerCsv.text).toContain("Opening date remains unchanged pending exec sign-off.");
+
+    const marketingCsv = await request(app)
+      .get("/api/v1/changes/export")
+      .set("Cookie", marketing.sessionCookie);
+    expect(marketingCsv.status).toBe(200);
+    expect(marketingCsv.text).toContain("Entrance facade");
+    expect(marketingCsv.text).not.toContain("REJECTED");
+    expect(marketingCsv.text).not.toContain("PENDING");
+
+    const betaCsv = await request(app)
+      .get("/api/v1/changes/export")
+      .set("Cookie", beta.sessionCookie);
+    expect(betaCsv.status).toBe(200);
+    expect(betaCsv.text).not.toContain("Entrance facade");
+
+    expect(escapeCsvCell("=SUM(A1:A2)")).toBe(`"'=SUM(A1:A2)"`);
+    expect(escapeCsvCell(`He said "hi"`)).toBe(`"He said ""hi"""`);
   });
 });
