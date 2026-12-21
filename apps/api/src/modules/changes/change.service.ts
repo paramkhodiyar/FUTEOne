@@ -11,41 +11,73 @@ import { getLogger } from "../../infrastructure/logger/logger.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { findOrganisationByTenant } from "../organisations/organisation.repository.js";
 import {
+  countChangesByTenant,
   decideChangeAtomically,
   findChangeDetailByTenant,
   listChangesByTenant,
 } from "./change.repository.js";
+
+export async function getAuthorizedChangesWithCount(params: {
+  organisationId: string;
+  role: UserRole;
+  query: ListChangesQuery;
+}): Promise<{ items: ChangeListItem[]; total: number }> {
+  const canReadPending = hasPermission(params.role, "change:read_pending");
+
+  if (!canReadPending) {
+    if (params.query.status && params.query.status !== "APPROVED") {
+      return { items: [], total: 0 };
+    }
+    const department = getDepartmentForRole(params.role) ?? undefined;
+    const [items, total] = await Promise.all([
+      listChangesByTenant({
+        organisationId: params.organisationId,
+        status: "APPROVED",
+        projectId: params.query.projectId,
+        department,
+        q: params.query.q,
+        limit: params.query.limit,
+        offset: params.query.offset,
+      }),
+      countChangesByTenant({
+        organisationId: params.organisationId,
+        status: "APPROVED",
+        projectId: params.query.projectId,
+        department,
+        q: params.query.q,
+      }),
+    ]);
+    return { items, total };
+  }
+
+  const [items, total] = await Promise.all([
+    listChangesByTenant({
+      organisationId: params.organisationId,
+      status: params.query.status,
+      projectId: params.query.projectId,
+      department: params.query.department,
+      q: params.query.q,
+      limit: params.query.limit,
+      offset: params.query.offset,
+    }),
+    countChangesByTenant({
+      organisationId: params.organisationId,
+      status: params.query.status,
+      projectId: params.query.projectId,
+      department: params.query.department,
+      q: params.query.q,
+    }),
+  ]);
+  return { items, total };
+}
 
 export async function getAuthorizedChanges(params: {
   organisationId: string;
   role: UserRole;
   query: ListChangesQuery;
 }): Promise<ChangeListItem[]> {
-  const canReadPending = hasPermission(params.role, "change:read_pending");
-
-  if (!canReadPending) {
-    if (params.query.status && params.query.status !== "APPROVED") {
-      return [];
-    }
-    const department = getDepartmentForRole(params.role) ?? undefined;
-    return listChangesByTenant({
-      organisationId: params.organisationId,
-      status: "APPROVED",
-      projectId: params.query.projectId,
-      department,
-      limit: params.query.limit,
-      offset: params.query.offset,
-    });
-  }
-
-  return listChangesByTenant({
-    organisationId: params.organisationId,
-    status: params.query.status,
-    projectId: params.query.projectId,
-    department: params.query.department,
-    limit: params.query.limit,
-    offset: params.query.offset,
-  });
+  const { items } = await getAuthorizedChangesWithCount(params);
+  return items;
 }
 
 export async function getAuthorizedChangeDetail(params: {

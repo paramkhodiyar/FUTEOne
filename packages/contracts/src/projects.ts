@@ -10,6 +10,14 @@ export const versionIdParamSchema = z.object({
   versionId: z.string().uuid("Invalid document version ID."),
 });
 
+export const listProjectsQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+});
+
+export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
+
 export const createProjectSchema = z.object({
   name: z.string().trim().min(2, "Project name is required.").max(120),
   description: z.string().trim().max(500).optional(),

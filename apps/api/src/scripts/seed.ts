@@ -36,7 +36,7 @@ const SEED_ORGANISATIONS: readonly SeedOrg[] = [
     settings: {
       brandColor: "#53604A",
       tagline: "Cedar Heights portfolio",
-      requireDecisionComment: true,
+      requireDecisionComment: false,
     },
   },
   {
@@ -45,7 +45,7 @@ const SEED_ORGANISATIONS: readonly SeedOrg[] = [
     settings: {
       brandColor: "#87553A",
       tagline: "Maple Court portfolio",
-      requireDecisionComment: true,
+      requireDecisionComment: false,
     },
   },
 ];

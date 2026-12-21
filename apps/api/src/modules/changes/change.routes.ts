@@ -12,7 +12,7 @@ import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import {
   getAuthorizedChangeDetail,
-  getAuthorizedChanges,
+  getAuthorizedChangesWithCount,
   submitChangeDecision,
 } from "./change.service.js";
 
@@ -24,15 +24,16 @@ changeRouter.get(
   requirePermission("change:read_approved"),
   async (req, res) => {
     const query = listChangesQuerySchema.parse(req.query);
-    const changes = await getAuthorizedChanges({
+    const { items, total } = await getAuthorizedChangesWithCount({
       organisationId: req.tenant!.organisationId,
       role: req.auth!.role,
       query,
     });
 
+    res.setHeader("X-Total-Count", String(total));
     const payload: ApiSuccessResponse<ChangeListItem[]> = {
       success: true,
-      data: changes,
+      data: items,
     };
     res.status(200).json(payload);
   },

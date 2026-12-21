@@ -7,7 +7,7 @@ type Queryable = Pick<pg.Pool, "query"> | Pick<pg.PoolClient, "query">;
 interface NotificationRow {
   id: string;
   change_id: string;
-  type: "CHANGE_APPROVED";
+  type: "CHANGE_APPROVED" | "CHANGE_REJECTED";
   title: string;
   body: string;
   read_at: Date | null;
@@ -46,6 +46,7 @@ export async function createApprovalNotifications(
     oldValue: string | null;
     newValue: string | null;
     affectedDepartments: Department[];
+    comment?: string | null;
   },
 ): Promise<number> {
   const targetRoles = departmentsToRoles(params.affectedDepartments);
@@ -62,7 +63,9 @@ export async function createApprovalNotifications(
         : params.oldValue
           ? `Removed "${params.oldValue}"`
           : "Updated in the latest brief";
-  const body = `${transition}. Review the approved details and suggested action.`;
+  const body = params.comment
+    ? `${transition}. Reviewer note: ${params.comment}`
+    : `${transition}. Review the approved details and suggested action.`;
 
   const result = await db.query(
     `INSERT INTO notifications (organisation_id, user_id, change_id, type, title, body)
@@ -77,21 +80,70 @@ export async function createApprovalNotifications(
   return result.rowCount ?? 0;
 }
 
+export async function createRejectionNotifications(
+  db: Queryable,
+  params: {
+    organisationId: string;
+    changeId: string;
+    projectName: string;
+    field: string;
+    comment: string;
+  },
+): Promise<number> {
+  const title = `Rejected: ${params.field} (${params.projectName})`;
+  const body = `Reviewer feedback: ${params.comment}`;
+
+  const result = await db.query(
+    `INSERT INTO notifications (organisation_id, user_id, change_id, type, title, body)
+     SELECT $1, u.id, $2, 'CHANGE_REJECTED', $3, $4
+     FROM users u
+     WHERE u.organisation_id = $1
+       AND u.role = 'DESIGNER'
+     ON CONFLICT (user_id, change_id, type) DO NOTHING`,
+    [params.organisationId, params.changeId, title, body],
+  );
+
+  return result.rowCount ?? 0;
+}
+
 export async function listNotificationsForUser(
   organisationId: string,
   userId: string,
-  limit = 50,
+  options: { q?: string; limit?: number; offset?: number } | number = 50,
 ): Promise<NotificationRecord[]> {
-  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const opts = typeof options === "number" ? { limit: options } : options;
+  const safeLimit = Math.min(Math.max(opts.limit ?? 50, 1), 100);
+  const safeOffset = Math.max(opts.offset ?? 0, 0);
+  const search = opts.q?.trim() ? `%${opts.q.trim()}%` : null;
+
   const result = await getDatabasePool().query<NotificationRow>(
     `SELECT id, change_id, type, title, body, read_at, created_at
      FROM notifications
-     WHERE organisation_id = $1 AND user_id = $2
+     WHERE organisation_id = $1
+       AND user_id = $2
+       AND ($3::text IS NULL OR title ILIKE $3 OR body ILIKE $3)
      ORDER BY created_at DESC
-     LIMIT $3`,
-    [organisationId, userId, safeLimit],
+     LIMIT $4 OFFSET $5`,
+    [organisationId, userId, search, safeLimit, safeOffset],
   );
   return result.rows.map(mapRow);
+}
+
+export async function countNotificationsForUser(
+  organisationId: string,
+  userId: string,
+  q?: string,
+): Promise<number> {
+  const search = q?.trim() ? `%${q.trim()}%` : null;
+  const result = await getDatabasePool().query<{ total: string }>(
+    `SELECT COUNT(*)::text AS total
+     FROM notifications
+     WHERE organisation_id = $1
+       AND user_id = $2
+       AND ($3::text IS NULL OR title ILIKE $3 OR body ILIKE $3)`,
+    [organisationId, userId, search],
+  );
+  return Number(result.rows[0]?.total ?? 0);
 }
 
 export async function getUnreadNotificationCount(

@@ -1,4 +1,5 @@
 import {
+  listProjectsQuerySchema,
   projectIdParamSchema,
   type ApiSuccessResponse,
   type ProjectSummary,
@@ -7,7 +8,11 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { AppError } from "../../middleware/error-handler.js";
-import { findProjectByTenant, listProjectsByTenant } from "./project.repository.js";
+import {
+  countProjectsByTenant,
+  findProjectByTenant,
+  listProjectsByTenant,
+} from "./project.repository.js";
 
 export const projectRouter = Router();
 
@@ -16,7 +21,12 @@ projectRouter.get(
   authenticate,
   requirePermission("project:read"),
   async (req, res) => {
-    const projects = await listProjectsByTenant(req.tenant!.organisationId);
+    const query = listProjectsQuerySchema.parse(req.query);
+    const [projects, total] = await Promise.all([
+      listProjectsByTenant(req.tenant!.organisationId, query),
+      countProjectsByTenant(req.tenant!.organisationId, query.q),
+    ]);
+    res.setHeader("X-Total-Count", String(total));
     const payload: ApiSuccessResponse<ProjectSummary[]> = {
       success: true,
       data: projects,

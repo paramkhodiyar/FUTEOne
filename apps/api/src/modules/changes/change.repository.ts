@@ -10,7 +10,10 @@ import type {
 } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 import { recordAuditEvent } from "../audit/audit.repository.js";
-import { createApprovalNotifications } from "../notifications/notification.repository.js";
+import {
+  createApprovalNotifications,
+  createRejectionNotifications,
+} from "../notifications/notification.repository.js";
 
 interface ChangeRow {
   id: string;
@@ -118,9 +121,11 @@ export async function listChangesByTenant(params: {
   status?: ReviewStatus;
   projectId?: string;
   department?: Department;
+  q?: string;
   limit: number;
   offset: number;
 }): Promise<ChangeListItem[]> {
+  const search = params.q?.trim() ? `%${params.q.trim()}%` : null;
   const result = await getDatabasePool().query<ChangeRow>(
     `SELECT
        dc.id,
@@ -178,19 +183,50 @@ export async function listChangesByTenant(params: {
        AND ($2::text IS NULL OR dc.review_status = $2)
        AND ($3::uuid IS NULL OR dc.project_id = $3)
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
+       AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
      ORDER BY dc.updated_at DESC, dc.created_at DESC
-     LIMIT $5 OFFSET $6`,
+     LIMIT $6 OFFSET $7`,
     [
       params.organisationId,
       params.status ?? null,
       params.projectId ?? null,
       params.department ?? null,
+      search,
       params.limit,
       params.offset,
     ],
   );
 
   return result.rows.map(mapChangeRow);
+}
+
+export async function countChangesByTenant(params: {
+  organisationId: string;
+  status?: ReviewStatus;
+  projectId?: string;
+  department?: Department;
+  q?: string;
+}): Promise<number> {
+  const search = params.q?.trim() ? `%${params.q.trim()}%` : null;
+  const result = await getDatabasePool().query<{ total: string }>(
+    `SELECT COUNT(*)::text AS total
+     FROM detected_changes dc
+     INNER JOIN projects p
+       ON p.id = dc.project_id AND p.organisation_id = dc.organisation_id
+     WHERE dc.organisation_id = $1
+       AND ($2::text IS NULL OR dc.review_status = $2)
+       AND ($3::uuid IS NULL OR dc.project_id = $3)
+       AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
+       AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)`,
+    [
+      params.organisationId,
+      params.status ?? null,
+      params.projectId ?? null,
+      params.department ?? null,
+      search,
+    ],
+  );
+  return Number(result.rows[0]?.total ?? 0);
 }
 
 export async function findChangeDetailByTenant(params: {
@@ -345,12 +381,13 @@ export async function decideChangeAtomically(params: {
     );
 
     let notificationsCreated = 0;
+    const projectResult = await client.query<{ name: string }>(
+      `SELECT name FROM projects WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+      [params.organisationId, changed.project_id],
+    );
+    const projectName = projectResult.rows[0]?.name ?? "Project";
+
     if (params.decision === "APPROVED") {
-      const projectResult = await client.query<{ name: string }>(
-        `SELECT name FROM projects WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
-        [params.organisationId, changed.project_id],
-      );
-      const projectName = projectResult.rows[0]?.name ?? "Project";
       notificationsCreated = await createApprovalNotifications(client, {
         organisationId: params.organisationId,
         changeId: params.changeId,
@@ -359,6 +396,15 @@ export async function decideChangeAtomically(params: {
         oldValue: changed.old_value,
         newValue: changed.new_value,
         affectedDepartments: changed.affected_departments,
+        comment: params.comment,
+      });
+    } else if (params.comment) {
+      notificationsCreated = await createRejectionNotifications(client, {
+        organisationId: params.organisationId,
+        changeId: params.changeId,
+        projectName,
+        field: changed.field,
+        comment: params.comment,
       });
     }
 

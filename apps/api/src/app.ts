@@ -31,10 +31,16 @@ export function createApp(): Express {
         callback(null, false);
       },
       credentials: true,
+      exposedHeaders: ["X-Total-Count"],
     }),
   );
   app.use(cookieParser());
   app.use(express.json({ limit: "256kb" }));
+
+  app.use("/api/v1", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
 
   app.use("/api/v1", createApiRouter());
 

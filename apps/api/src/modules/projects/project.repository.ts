@@ -27,7 +27,14 @@ function mapProjectRow(row: ProjectRow): ProjectSummary {
   };
 }
 
-export async function listProjectsByTenant(organisationId: string): Promise<ProjectSummary[]> {
+export async function listProjectsByTenant(
+  organisationId: string,
+  options?: { q?: string; limit?: number; offset?: number },
+): Promise<ProjectSummary[]> {
+  const search = options?.q?.trim() ? `%${options.q.trim()}%` : null;
+  const limit = Math.min(Math.max(options?.limit ?? 50, 1), 100);
+  const offset = Math.max(options?.offset ?? 0, 0);
+
   const result = await getDatabasePool().query<ProjectRow>(
     `SELECT
        p.id,
@@ -44,11 +51,25 @@ export async function listProjectsByTenant(organisationId: string): Promise<Proj
        ON dv.project_id = p.id
       AND dv.organisation_id = p.organisation_id
      WHERE p.organisation_id = $1
+       AND ($2::text IS NULL OR p.name ILIKE $2 OR COALESCE(p.description, '') ILIKE $2)
      GROUP BY p.id
-     ORDER BY p.updated_at DESC, p.name ASC`,
-    [organisationId],
+     ORDER BY p.updated_at DESC, p.name ASC
+     LIMIT $3 OFFSET $4`,
+    [organisationId, search, limit, offset],
   );
   return result.rows.map(mapProjectRow);
+}
+
+export async function countProjectsByTenant(organisationId: string, q?: string): Promise<number> {
+  const search = q?.trim() ? `%${q.trim()}%` : null;
+  const result = await getDatabasePool().query<{ total: string }>(
+    `SELECT COUNT(*)::text AS total
+     FROM projects p
+     WHERE p.organisation_id = $1
+       AND ($2::text IS NULL OR p.name ILIKE $2 OR COALESCE(p.description, '') ILIKE $2)`,
+    [organisationId, search],
+  );
+  return Number(result.rows[0]?.total ?? 0);
 }
 
 export async function findProjectByTenant(

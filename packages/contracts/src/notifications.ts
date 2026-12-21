@@ -10,7 +10,7 @@ export const notificationIdParamSchema = z.object({
 export const notificationRecordSchema = z.object({
   id: z.string().uuid(),
   changeId: z.string().uuid(),
-  type: z.enum(["CHANGE_APPROVED"]),
+  type: z.enum(["CHANGE_APPROVED", "CHANGE_REJECTED"]),
   title: z.string(),
   body: z.string(),
   readAt: z.string().nullable(),

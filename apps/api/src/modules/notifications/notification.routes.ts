@@ -6,16 +6,24 @@ import {
   type UnreadCount,
 } from "@futeone/contracts";
 import { Router } from "express";
+import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { AppError } from "../../middleware/error-handler.js";
 import {
+  countNotificationsForUser,
   getUnreadNotificationCount,
   listNotificationsForUser,
   markAllNotificationsRead,
   setNotificationReadState,
 } from "./notification.repository.js";
+
+const listNotificationsQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+});
 
 export const notificationRouter = Router();
 
@@ -24,7 +32,12 @@ notificationRouter.get(
   authenticate,
   requirePermission("notification:read"),
   async (req, res) => {
-    const items = await listNotificationsForUser(req.tenant!.organisationId, req.auth!.userId);
+    const query = listNotificationsQuerySchema.parse(req.query);
+    const [items, total] = await Promise.all([
+      listNotificationsForUser(req.tenant!.organisationId, req.auth!.userId, query),
+      countNotificationsForUser(req.tenant!.organisationId, req.auth!.userId, query.q),
+    ]);
+    res.setHeader("X-Total-Count", String(total));
     const payload: ApiSuccessResponse<NotificationRecord[]> = {
       success: true,
       data: items,
