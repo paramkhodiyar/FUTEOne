@@ -29,7 +29,7 @@ Express 5 API (/api/v1)
         └── Server-side Groq / OpenAI-compatible API
 ```
 
-See [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), and [docs/api.md](docs/api.md) for details.
+See [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/api.md](docs/api.md), [docs/deployment.md](docs/deployment.md), and [docs/demo-guide.md](docs/demo-guide.md) for details.
 
 ---
 
