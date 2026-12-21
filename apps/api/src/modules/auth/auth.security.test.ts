@@ -2,7 +2,6 @@ import { hasPermission, type UserRole } from "@briefline/contracts";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import express from "express";
-import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -14,26 +13,13 @@ import { closeDatabasePool, getDatabasePool } from "../../infrastructure/databas
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { errorHandler } from "../../middleware/error-handler.js";
+import { applyMigrationsToTestDb, getSafeTestDatabaseUrl } from "../../test/test-db.js";
 import { findOrganisationByTenant } from "../organisations/organisation.repository.js";
 import { hashPassword } from "./password.js";
 import { hashSessionToken } from "./tokens.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../../../.env"), quiet: true });
-
-function getSafeTestDatabaseUrl(): string {
-  const url = process.env.TEST_DATABASE_URL;
-  if (!url) {
-    throw new Error("TEST_DATABASE_URL must be set to run isolated security tests.");
-  }
-  const dbName = new URL(url).pathname.replace(/^\//, "");
-  if (!dbName.toLowerCase().includes("test")) {
-    throw new Error(
-      `Refusing to run tests against non-test database "${dbName}". Database name must contain "test".`,
-    );
-  }
-  return url;
-}
 
 function extractCookieValue(setCookieHeaders: string[] | undefined, name: string): string | null {
   if (!setCookieHeaders) {
@@ -46,30 +32,6 @@ function extractCookieValue(setCookieHeaders: string[] | undefined, name: string
   }
   const valuePart = match.slice(prefix.length).split(";")[0];
   return valuePart ? decodeURIComponent(valuePart) : null;
-}
-
-async function applyMigrationsToTestDb(): Promise<void> {
-  const pool = getDatabasePool();
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      filename TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
-
-  const migrationsDir = path.resolve(__dirname, "../../../migrations");
-  const files = (await fs.readdir(migrationsDir)).filter((f) => f.endsWith(".sql")).sort();
-
-  for (const filename of files) {
-    const existing = await pool.query("SELECT 1 FROM schema_migrations WHERE filename = $1", [
-      filename,
-    ]);
-    if (existing.rowCount === 0) {
-      const sql = await fs.readFile(path.join(migrationsDir, filename), "utf8");
-      await pool.query(sql);
-      await pool.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [filename]);
-    }
-  }
 }
 
 describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
