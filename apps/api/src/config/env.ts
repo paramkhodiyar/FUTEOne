@@ -4,12 +4,11 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "../../../../");
 // Load repo-root `.env` when present without overriding existing process env vars.
-dotenv.config({ path: path.resolve(__dirname, "../../../../.env"), quiet: true });
+dotenv.config({ path: path.join(REPO_ROOT, ".env"), quiet: true });
 
-const booleanString = z
-  .enum(["true", "false"])
-  .transform((value) => value === "true");
+const booleanString = z.enum(["true", "false"]).transform((value) => value === "true");
 
 const rawEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -36,6 +35,14 @@ const rawEnvSchema = z.object({
     .string()
     .regex(/^[a-zA-Z0-9_-]{3,40}$/)
     .default("briefline_csrf"),
+  STORAGE_DIR: z.string().min(1).default("./storage/private"),
+  MAX_UPLOAD_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(20 * 1024 * 1024)
+    .default(5 * 1024 * 1024),
+  MAX_EXTRACTED_TEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(100_000),
 });
 
 export interface AppEnv {
@@ -52,6 +59,9 @@ export interface AppEnv {
   readonly sessionTtlHours: number;
   readonly sessionCookieName: string;
   readonly csrfCookieName: string;
+  readonly storageDir: string;
+  readonly maxUploadBytes: number;
+  readonly maxExtractedTextChars: number;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -70,6 +80,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const allowedOrigins = data.ALLOWED_ORIGINS.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+  const storageDir = path.isAbsolute(data.STORAGE_DIR)
+    ? data.STORAGE_DIR
+    : path.resolve(REPO_ROOT, data.STORAGE_DIR);
 
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
@@ -86,6 +99,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     sessionTtlHours: data.SESSION_TTL_HOURS,
     sessionCookieName: data.SESSION_COOKIE_NAME,
     csrfCookieName: data.CSRF_COOKIE_NAME,
+    storageDir,
+    maxUploadBytes: data.MAX_UPLOAD_BYTES,
+    maxExtractedTextChars: data.MAX_EXTRACTED_TEXT_CHARS,
   });
 }
 

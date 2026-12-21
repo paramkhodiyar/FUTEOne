@@ -23,7 +23,7 @@ out/
 next-env.d.ts
 
 # Logs & process files
-logs/
+/logs/
 *.log
 *.pid
 npm-debug.log*
@@ -31,9 +31,9 @@ pnpm-debug.log*
 yarn-error.log*
 
 # Runtime storage & temporary uploads (private docs must never be committed)
-storage/
-tmp/
-uploads/
+/storage/
+/tmp/
+/uploads/
 *.sqlite
 *.sqlite-journal
 *.db
