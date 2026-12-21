@@ -2,6 +2,7 @@ import {
   CheckSquare,
   FileDiff,
   FolderKanban,
+  GitBranch,
   LayoutDashboard,
   Settings,
   type LucideIcon,
@@ -17,6 +18,7 @@ export interface NavItem {
 export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", href: "/overview", icon: LayoutDashboard, primaryMobile: true },
   { label: "Projects", href: "/projects", icon: FolderKanban, primaryMobile: true },
+  { label: "Versions", href: "/versions", icon: GitBranch },
   { label: "Changes", href: "/changes", icon: FileDiff, primaryMobile: true },
   { label: "Approvals", href: "/approvals", icon: CheckSquare, primaryMobile: true },
   { label: "Settings", href: "/settings", icon: Settings },
