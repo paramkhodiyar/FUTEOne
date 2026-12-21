@@ -1,7 +1,13 @@
+"use client";
+
 import type { DocumentVersionDetail } from "@futeone/contracts";
-import { FileText } from "lucide-react";
+import { Download, FileText, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ApiClientError, downloadApiFile } from "@/lib/api-client";
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {
@@ -24,6 +30,25 @@ export function VersionPreviewPane({
   version,
   badgeVariant = "neutral",
 }: VersionPreviewPaneProps) {
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      await downloadApiFile(
+        `/projects/${version.projectId}/versions/${version.id}/download`,
+        version.fileName,
+      );
+      toast.success(`Downloaded ${version.fileName}`);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError ? err.message : "Download failed. Please try again.",
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <Card className="flex min-w-0 flex-col">
       <CardHeader className="border-b border-border pb-3">
@@ -34,7 +59,25 @@ export function VersionPreviewPane({
             </Badge>
             <CardTitle className="truncate text-sm">{version.fileName}</CardTitle>
           </div>
-          <span className="text-xs text-text-secondary">{formatBytes(version.sizeBytes)}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs text-text-secondary">{formatBytes(version.sizeBytes)}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => void handleDownload()}
+              disabled={downloading}
+              aria-label={`Download ${version.fileName}`}
+            >
+              {downloading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Download
+            </Button>
+          </div>
         </div>
         <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           <span className="inline-flex items-center gap-1">
@@ -48,7 +91,7 @@ export function VersionPreviewPane({
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-4">
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-canvas p-3.5 font-mono text-xs leading-relaxed text-text-primary">
+        <pre className="min-h-[8rem] max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-canvas p-3.5 font-mono text-xs leading-relaxed text-text-primary">
           {version.extractedText}
         </pre>
       </CardContent>

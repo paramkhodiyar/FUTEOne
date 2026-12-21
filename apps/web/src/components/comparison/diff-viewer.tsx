@@ -23,7 +23,7 @@ export function DiffViewer({ lines, oldLabel, newLabel }: DiffViewerProps) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+      <div className="max-h-[28rem] overflow-auto rounded-md border border-border bg-surface">
         <div className="min-w-0 divide-y divide-border/50 font-mono text-xs leading-relaxed">
           {lines.map((line, index) => (
             <div

@@ -141,3 +141,61 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const result = await apiRequestWithMeta<T>(path, options);
   return result.data;
 }
+
+function extractFileName(disposition: string | null, fallback: string): string {
+  if (!disposition) {
+    return fallback;
+  }
+  const match = disposition.match(/filename="([^"]+)"/i);
+  return match?.[1] ? match[1] : fallback;
+}
+
+export async function downloadApiFile(path: string, fallbackFileName: string): Promise<void> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    const rawBody = contentType.includes("application/json")
+      ? await response.json().catch(() => null)
+      : null;
+    const parsedError = apiErrorResponseSchema.safeParse(rawBody);
+    if (parsedError.success) {
+      throw new ApiClientError({
+        status: response.status,
+        code: parsedError.data.error.code,
+        message: parsedError.data.error.message,
+        details: parsedError.data.error.details,
+        requestId: parsedError.data.error.requestId,
+      });
+    }
+
+    throw new ApiClientError({
+      status: response.status,
+      code: response.status >= 500 ? "INTERNAL_ERROR" : "BAD_REQUEST",
+      message:
+        response.status === 404
+          ? "File not found or no longer available."
+          : "Could not download file.",
+    });
+  }
+
+  const blob = await response.blob();
+  const fileName = extractFileName(response.headers.get("content-disposition"), fallbackFileName);
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+}
