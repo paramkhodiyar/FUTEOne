@@ -9,7 +9,7 @@ This document captures the assignment brief and its requirements in Markdown. It
 
 ## 1. Assignment
 
-Build a small web application called **Project Change Desk** for a fictional real-estate developer.
+Build a small web application called **FuteOne** (originally titled *Project Change Desk* in the brief) for a fictional real-estate developer.
 
 The intended workflow:
 

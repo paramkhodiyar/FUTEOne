@@ -1,4 +1,4 @@
-# Project Change Desk --- Product & Engineering Plan
+# FuteOne --- Product & Engineering Plan
 
 > **Purpose:** Build a secure, easy-to-use, AI-assisted document change
 > management SaaS for the FUTÉ Full-Stack AI Developer Practical
@@ -12,7 +12,7 @@
 
 ## 1. Product vision
 
-Project Change Desk helps a fictional real-estate developer manage
+FuteOne helps a fictional real-estate developer manage
 revisions to project briefs.
 
 1.  A Designer uploads a revised project document.
@@ -429,7 +429,7 @@ Use a readable monorepo structure. Do not create empty abstractions or
 files just to match a template.
 
 ``` text
-project-change-desk/
+futeone/
 ├── apps/
 │   ├── web/
 │   │   ├── src/
@@ -1015,21 +1015,19 @@ shortcut compromises either, do not take it.
 
 ## 19. Product naming and identity
 
-### Recommended name: Briefline
+### Product name: FuteOne
 
-**Briefline — Project Change Intelligence**
+**FuteOne — Project Change Intelligence**
 
 Why this name:
-- “Brief” connects directly to project briefs and document revisions.
-- “Line” suggests a traceable line of change, history, and accountability.
-- It is short, pronounceable, professional, and suitable for a B2B product.
-- It avoids sounding like a generic AI chatbot or an overcomplicated enterprise platform.
+- Directly aligns the application, repository (`FUTEOne`), and documentation under one consistent identity.
+- Short, memorable, and suitable for a focused B2B change-management workspace.
 
 Suggested product tagline:
 
 > **Every change, clearly traced.**
 
-Use `Briefline` in the product UI, app title, repository description, and visual identity. Keep “Project Change Desk” in assessment documentation or explanatory copy where it helps map the product directly to the assignment brief. Before any public commercial launch, check name, domain, and trademark availability; this plan does not claim availability.
+Use `FuteOne` in the product UI, app title, repository description, visual identity, and documentation.
 
 ---
 
@@ -1081,7 +1079,7 @@ Use this as the intended sequence. Create each commit only after the correspondi
 
 | Order | Suggested commit message | Scope / expected contents |
 |---:|---|---|
-| 01 | `docs(plan): add Briefline product and engineering blueprint` | This specification, phase plan, requirements, and scope guardrails |
+| 01 | `docs(plan): add FuteOne product and engineering blueprint` | This specification, phase plan, requirements, and scope guardrails |
 | 02 | `chore(repo): initialise pnpm monorepo and workspace apps` | Workspace configuration, root scripts, web/API app skeletons |
 | 03 | `chore(tooling): configure TypeScript linting and formatting` | Shared TypeScript settings, ESLint, Prettier, editor conventions |
 | 04 | `chore(api): add Express bootstrap and central error handling` | `server.ts`, `app.ts`, central route registry, health endpoint |
