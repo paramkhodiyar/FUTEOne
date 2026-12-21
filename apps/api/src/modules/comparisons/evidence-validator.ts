@@ -50,7 +50,9 @@ export function validateDetectedChangesEvidence(
     const newEvidence = normalizeForMatch(change.evidence.new);
 
     if (change.changeKind === "MODIFIED" && (!oldVal || !newVal || oldVal === newVal)) {
-      rejectionReasons.push(`${change.field}: modified change requires distinct old and new values.`);
+      rejectionReasons.push(
+        `${change.field}: modified change requires distinct old and new values.`,
+      );
       continue;
     }
 
@@ -72,26 +74,39 @@ export function validateDetectedChangesEvidence(
         rejectionReasons.push(`${change.field}: quoted evidence was not found in both versions.`);
         continue;
       }
-      if (hasDiffContext && (!matchesAnyLine(oldEvidence, removedLines) || !matchesAnyLine(newEvidence, addedLines))) {
-        rejectionReasons.push(`${change.field}: quoted lines did not change in the deterministic diff.`);
+      if (
+        hasDiffContext &&
+        (!matchesAnyLine(oldEvidence, removedLines) || !matchesAnyLine(newEvidence, addedLines))
+      ) {
+        rejectionReasons.push(
+          `${change.field}: quoted lines did not change in the deterministic diff.`,
+        );
         continue;
       }
     } else if (change.changeKind === "ADDED") {
       if (!newMatches) {
-        rejectionReasons.push(`${change.field}: new evidence quote was not found in the new version.`);
+        rejectionReasons.push(
+          `${change.field}: new evidence quote was not found in the new version.`,
+        );
         continue;
       }
       if (hasDiffContext && !matchesAnyLine(newEvidence, addedLines)) {
-        rejectionReasons.push(`${change.field}: quoted line was not added in the deterministic diff.`);
+        rejectionReasons.push(
+          `${change.field}: quoted line was not added in the deterministic diff.`,
+        );
         continue;
       }
     } else {
       if (!oldMatches) {
-        rejectionReasons.push(`${change.field}: old evidence quote was not found in the previous version.`);
+        rejectionReasons.push(
+          `${change.field}: old evidence quote was not found in the previous version.`,
+        );
         continue;
       }
       if (hasDiffContext && !matchesAnyLine(oldEvidence, removedLines)) {
-        rejectionReasons.push(`${change.field}: quoted line was not removed in the deterministic diff.`);
+        rejectionReasons.push(
+          `${change.field}: quoted line was not removed in the deterministic diff.`,
+        );
         continue;
       }
     }

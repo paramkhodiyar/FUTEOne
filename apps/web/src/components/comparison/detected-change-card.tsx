@@ -80,10 +80,7 @@ export function DetectedChangeCard({
             </p>
           </div>
 
-          <ArrowRight
-            className="hidden h-4 w-4 text-text-secondary md:block"
-            aria-hidden="true"
-          />
+          <ArrowRight className="hidden h-4 w-4 text-text-secondary md:block" aria-hidden="true" />
 
           <div className="rounded-md border border-border bg-sage-soft/50 p-3">
             <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-text-secondary">

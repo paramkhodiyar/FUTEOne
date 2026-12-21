@@ -41,8 +41,7 @@ function buildPrefillFromDiff(diffLines: DiffLine[]): AiDetectedChange[] {
   for (let i = 0; i < count; i++) {
     const oldLine = removed[i]?.value.trim() ?? "";
     const newLine = added[i]?.value.trim() ?? "";
-    const changeKind: ChangeKind =
-      oldLine && newLine ? "MODIFIED" : newLine ? "ADDED" : "REMOVED";
+    const changeKind: ChangeKind = oldLine && newLine ? "MODIFIED" : newLine ? "ADDED" : "REMOVED";
     const sample = newLine || oldLine;
     const colonIdx = sample.indexOf(":");
     const field = colonIdx > 0 ? sample.slice(0, colonIdx).trim() : `Change ${i + 1}`;
@@ -85,9 +84,7 @@ export function ManualChangeForm({ diffLines, submitting, onSubmit }: ManualChan
   const [localError, setLocalError] = useState<string | null>(null);
 
   function updateEntry(index: number, patch: Partial<AiDetectedChange>) {
-    setEntries((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
-    );
+    setEntries((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   }
 
   function updateEvidence(index: number, side: "old" | "new", value: string) {
@@ -144,8 +141,8 @@ export function ManualChangeForm({ diffLines, submitting, onSubmit }: ManualChan
           <div>
             <CardTitle>Manual verification</CardTitle>
             <CardDescription>
-              Log verified changes directly from the deterministic diff. Server checks confirm
-              every quote matches the source briefs before queuing for Reviewer approval.
+              Log verified changes directly from the deterministic diff. Server checks confirm every
+              quote matches the source briefs before queuing for Reviewer approval.
             </CardDescription>
           </div>
           <Button
@@ -196,9 +193,7 @@ export function ManualChangeForm({ diffLines, submitting, onSubmit }: ManualChan
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() =>
-                        setEntries((prev) => prev.filter((_, idx) => idx !== index))
-                      }
+                      onClick={() => setEntries((prev) => prev.filter((_, idx) => idx !== index))}
                       disabled={submitting}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

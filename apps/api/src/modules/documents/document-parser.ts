@@ -74,11 +74,7 @@ export async function validateAndExtractDocument(file: {
   const ext = path.extname(sanitizedFileName).toLowerCase();
 
   if (ext !== ".txt" && ext !== ".pdf") {
-    throw new AppError(
-      400,
-      "BAD_REQUEST",
-      "Only .txt and text-based .pdf files are supported.",
-    );
+    throw new AppError(400, "BAD_REQUEST", "Only .txt and text-based .pdf files are supported.");
   }
 
   let mimeType: AllowedMimeType;

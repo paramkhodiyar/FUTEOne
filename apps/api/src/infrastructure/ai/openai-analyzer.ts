@@ -20,10 +20,7 @@ export interface ComparisonAnalyzer {
 
 export class AiAnalysisError extends Error {
   public readonly code:
-    | "AI_NOT_CONFIGURED"
-    | "AI_TIMEOUT"
-    | "AI_INVALID_RESPONSE"
-    | "AI_UPSTREAM_ERROR";
+    "AI_NOT_CONFIGURED" | "AI_TIMEOUT" | "AI_INVALID_RESPONSE" | "AI_UPSTREAM_ERROR";
 
   constructor(code: AiAnalysisError["code"], message: string, options?: { cause?: unknown }) {
     super(message, options);
@@ -43,8 +40,8 @@ const SYSTEM_PROMPT = [
   "- Report ONLY lines that actually changed in <deterministic_diff>.",
   "- Never report unchanged fields or unchanged lines.",
   "- Copy exact verbatim lines from <old_document> into evidence.old and from <new_document> into evidence.new.",
-  "- For ADDED items, set oldValue to null and evidence.old to \"\".",
-  "- For REMOVED items, set newValue to null and evidence.new to \"\".",
+  '- For ADDED items, set oldValue to null and evidence.old to "".',
+  '- For REMOVED items, set newValue to null and evidence.new to "".',
   "- Use EXPLICIT for direct factual brief changes and INFERRED for downstream business impact.",
   "- Never approve changes; a human reviewer always decides.",
 ].join("\n");

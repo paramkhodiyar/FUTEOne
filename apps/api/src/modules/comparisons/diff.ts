@@ -9,11 +9,7 @@ export function computeDeterministicDiff(oldText: string, newText: string): Diff
   const lines: DiffLine[] = [];
 
   for (const part of parts) {
-    const type: DiffLine["type"] = part.added
-      ? "added"
-      : part.removed
-        ? "removed"
-        : "unchanged";
+    const type: DiffLine["type"] = part.added ? "added" : part.removed ? "removed" : "unchanged";
 
     const rawLines = part.value.split("\n");
     // `diffLines` appends a trailing empty entry when a chunk ends with `\n`.

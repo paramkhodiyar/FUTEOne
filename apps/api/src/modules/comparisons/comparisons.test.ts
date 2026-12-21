@@ -114,11 +114,41 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
     ).rows[0]!.id;
 
     const passwordHash = await hashPassword(testPassword);
-    const userRows: Array<{ org: string; email: string; name: string; role: UserRole; key: string }> = [
-      { org: alphaOrgId, email: emails.alphaDesigner, name: "Alpha Designer", role: "DESIGNER", key: "ad" },
-      { org: alphaOrgId, email: emails.alphaReviewer, name: "Alpha Reviewer", role: "REVIEWER", key: "ar" },
-      { org: alphaOrgId, email: emails.alphaMarketing, name: "Alpha Marketing", role: "MARKETING", key: "am" },
-      { org: betaOrgId, email: emails.betaReviewer, name: "Beta Reviewer", role: "REVIEWER", key: "br" },
+    const userRows: Array<{
+      org: string;
+      email: string;
+      name: string;
+      role: UserRole;
+      key: string;
+    }> = [
+      {
+        org: alphaOrgId,
+        email: emails.alphaDesigner,
+        name: "Alpha Designer",
+        role: "DESIGNER",
+        key: "ad",
+      },
+      {
+        org: alphaOrgId,
+        email: emails.alphaReviewer,
+        name: "Alpha Reviewer",
+        role: "REVIEWER",
+        key: "ar",
+      },
+      {
+        org: alphaOrgId,
+        email: emails.alphaMarketing,
+        name: "Alpha Marketing",
+        role: "MARKETING",
+        key: "am",
+      },
+      {
+        org: betaOrgId,
+        email: emails.betaReviewer,
+        name: "Beta Reviewer",
+        role: "REVIEWER",
+        key: "br",
+      },
     ];
     let betaReviewerId = "";
     for (const u of userRows) {
@@ -136,7 +166,14 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
         `INSERT INTO document_versions
            (organisation_id, project_id, version_number, file_name, mime_type, size_bytes, sha256, storage_key, extracted_text, uploaded_by_id)
          VALUES ($1, $2, 1, 'v1.txt', 'text/plain', 100, $3, $4, $5, $6) RETURNING id`,
-        [alphaOrgId, alphaProjectId, "1".repeat(64), `p3/${runTag}-v1.txt`, alphaV1Text.trim(), alphaDesignerId],
+        [
+          alphaOrgId,
+          alphaProjectId,
+          "1".repeat(64),
+          `p3/${runTag}-v1.txt`,
+          alphaV1Text.trim(),
+          alphaDesignerId,
+        ],
       )
     ).rows[0]!.id;
 
@@ -145,7 +182,14 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
         `INSERT INTO document_versions
            (organisation_id, project_id, version_number, file_name, mime_type, size_bytes, sha256, storage_key, extracted_text, uploaded_by_id)
          VALUES ($1, $2, 2, 'v2.txt', 'text/plain', 100, $3, $4, $5, $6) RETURNING id`,
-        [alphaOrgId, alphaProjectId, "2".repeat(64), `p3/${runTag}-v2.txt`, alphaV2Text.trim(), alphaDesignerId],
+        [
+          alphaOrgId,
+          alphaProjectId,
+          "2".repeat(64),
+          `p3/${runTag}-v2.txt`,
+          alphaV2Text.trim(),
+          alphaDesignerId,
+        ],
       )
     ).rows[0]!.id;
 
@@ -154,7 +198,14 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
         `INSERT INTO document_versions
            (organisation_id, project_id, version_number, file_name, mime_type, size_bytes, sha256, storage_key, extracted_text, uploaded_by_id)
          VALUES ($1, $2, 1, 'beta-v1.txt', 'text/plain', 100, $3, $4, $5, $6) RETURNING id`,
-        [betaOrgId, betaProjectId, "3".repeat(64), `p3/${runTag}-beta-v1.txt`, betaV1Text.trim(), betaReviewerId],
+        [
+          betaOrgId,
+          betaProjectId,
+          "3".repeat(64),
+          `p3/${runTag}-beta-v1.txt`,
+          betaV1Text.trim(),
+          betaReviewerId,
+        ],
       )
     ).rows[0]!.id;
 
@@ -165,9 +216,13 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
     const pool = getDatabasePool();
     const orgIds = [alphaOrgId, betaOrgId].filter(Boolean);
     if (orgIds.length > 0) {
-      await pool.query("DELETE FROM detected_changes WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
+      await pool.query("DELETE FROM detected_changes WHERE organisation_id = ANY($1::uuid[])", [
+        orgIds,
+      ]);
       await pool.query("DELETE FROM comparisons WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
-      await pool.query("DELETE FROM document_versions WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
+      await pool.query("DELETE FROM document_versions WHERE organisation_id = ANY($1::uuid[])", [
+        orgIds,
+      ]);
       await pool.query("DELETE FROM projects WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
       await pool.query("DELETE FROM sessions WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
       await pool.query("DELETE FROM users WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
@@ -389,9 +444,11 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
 
   it("handles AI failure safely, allows retry, stays idempotent, and hides pending items from Marketing", async () => {
     const timeoutAnalyzer: ComparisonAnalyzer = {
-      analyze: vi.fn().mockRejectedValue(
-        new AiAnalysisError("AI_TIMEOUT", "Simulated timeout. Documents preserved."),
-      ),
+      analyze: vi
+        .fn()
+        .mockRejectedValue(
+          new AiAnalysisError("AI_TIMEOUT", "Simulated timeout. Documents preserved."),
+        ),
     };
 
     const validMockAnalyzer: ComparisonAnalyzer = {

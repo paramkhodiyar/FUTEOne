@@ -183,11 +183,7 @@ export default function ComparisonDetailPage() {
                 {comparison.status}
               </Badge>
               {canManualVerify ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowManual((prev) => !prev)}
-                >
+                <Button variant="outline" size="sm" onClick={() => setShowManual((prev) => !prev)}>
                   <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   {showManual ? "Hide manual verification" : "Manual verify"}
                 </Button>

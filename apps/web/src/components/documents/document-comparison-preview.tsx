@@ -22,9 +22,7 @@ export function DocumentComparisonPreview({
   const [activeMobilePane, setActiveMobilePane] = useState<"old" | "new">("new");
 
   if (!oldVersion) {
-    return (
-      <VersionPreviewPane label="Latest" version={newVersion} badgeVariant="approved" />
-    );
+    return <VersionPreviewPane label="Latest" version={newVersion} badgeVariant="approved" />;
   }
 
   return (

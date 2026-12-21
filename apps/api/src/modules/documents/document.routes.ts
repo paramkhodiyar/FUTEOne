@@ -40,7 +40,9 @@ function singleFileUpload(req: Request, res: Response, next: NextFunction): void
     if (err instanceof MulterError) {
       if (err.code === "LIMIT_FILE_SIZE") {
         const maxMb = Math.round((env.maxUploadBytes / (1024 * 1024)) * 10) / 10;
-        next(new AppError(400, "BAD_REQUEST", `File exceeds the maximum size limit of ${maxMb} MB.`));
+        next(
+          new AppError(400, "BAD_REQUEST", `File exceeds the maximum size limit of ${maxMb} MB.`),
+        );
         return;
       }
       next(new AppError(400, "BAD_REQUEST", "Invalid file upload request."));
@@ -71,11 +73,7 @@ documentRouter.get(
   requirePermission("project:read"),
   async (req, res) => {
     const { projectId, versionId } = versionIdParamSchema.parse(req.params);
-    const version = await getProjectVersionDetail(
-      req.tenant!.organisationId,
-      projectId,
-      versionId,
-    );
+    const version = await getProjectVersionDetail(req.tenant!.organisationId, projectId, versionId);
     const payload: ApiSuccessResponse<DocumentVersionDetail> = {
       success: true,
       data: version,

@@ -49,10 +49,7 @@ export function clearAuthCookies(res: Response): void {
   res.clearCookie(env.csrfCookieName, getCsrfCookieOptions(0));
 }
 
-export async function loginWithPassword(params: {
-  email: string;
-  password: string;
-}): Promise<{
+export async function loginWithPassword(params: { email: string; password: string }): Promise<{
   sessionInfo: AuthSessionInfo;
   rawSessionToken: string;
   csrfToken: string;

@@ -43,10 +43,26 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
   let betaReviewerId = "";
 
   const users = {
-    alphaDesigner: { email: `ad-${runTag}@alpha.test`, role: "DESIGNER" as UserRole, name: "Alpha Designer" },
-    alphaReviewer: { email: `ar-${runTag}@alpha.test`, role: "REVIEWER" as UserRole, name: "Alpha Reviewer" },
-    alphaMarketing: { email: `am-${runTag}@alpha.test`, role: "MARKETING" as UserRole, name: "Alpha Marketing" },
-    betaReviewer: { email: `br-${runTag}@beta.test`, role: "REVIEWER" as UserRole, name: "Beta Reviewer" },
+    alphaDesigner: {
+      email: `ad-${runTag}@alpha.test`,
+      role: "DESIGNER" as UserRole,
+      name: "Alpha Designer",
+    },
+    alphaReviewer: {
+      email: `ar-${runTag}@alpha.test`,
+      role: "REVIEWER" as UserRole,
+      name: "Alpha Reviewer",
+    },
+    alphaMarketing: {
+      email: `am-${runTag}@alpha.test`,
+      role: "MARKETING" as UserRole,
+      name: "Alpha Marketing",
+    },
+    betaReviewer: {
+      email: `br-${runTag}@beta.test`,
+      role: "REVIEWER" as UserRole,
+      name: "Beta Reviewer",
+    },
   };
 
   let app: express.Express;
@@ -258,12 +274,22 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
     // Isolated test-only router verifying middleware enforcement (never mounted in prod app).
     const rbacApp = express();
     rbacApp.use(cookieParser());
-    rbacApp.post("/test-approve", authenticate, requirePermission("change:approve"), (_req, res) => {
-      res.json({ ok: true });
-    });
-    rbacApp.post("/test-upload", authenticate, requirePermission("document:upload"), (_req, res) => {
-      res.json({ ok: true });
-    });
+    rbacApp.post(
+      "/test-approve",
+      authenticate,
+      requirePermission("change:approve"),
+      (_req, res) => {
+        res.json({ ok: true });
+      },
+    );
+    rbacApp.post(
+      "/test-upload",
+      authenticate,
+      requirePermission("document:upload"),
+      (_req, res) => {
+        res.json({ ok: true });
+      },
+    );
     rbacApp.use(errorHandler);
 
     const designerLogin = await request(app)

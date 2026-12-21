@@ -15,11 +15,7 @@ export interface UploadDropzoneProps {
   latestVersionNumber: number;
 }
 
-export function UploadDropzone({
-  onUpload,
-  uploading,
-  latestVersionNumber,
-}: UploadDropzoneProps) {
+export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: UploadDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);

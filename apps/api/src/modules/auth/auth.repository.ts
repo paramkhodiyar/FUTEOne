@@ -97,10 +97,7 @@ export async function findActiveSessionByTokenHash(
   return result.rows[0] ?? null;
 }
 
-export async function revokeSessionById(
-  organisationId: string,
-  sessionId: string,
-): Promise<void> {
+export async function revokeSessionById(organisationId: string, sessionId: string): Promise<void> {
   await getDatabasePool().query(
     `UPDATE sessions
      SET revoked_at = NOW()

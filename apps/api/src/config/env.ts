@@ -120,10 +120,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
       ? data.GROQ_API_KEY
       : aiProvider === "openai"
         ? data.OPENAI_API_KEY
-        : data.GROQ_API_KEY ?? data.OPENAI_API_KEY);
+        : (data.GROQ_API_KEY ?? data.OPENAI_API_KEY));
 
-  const aiBaseUrl =
-    data.AI_BASE_URL ?? (aiProvider === "groq" ? GROQ_BASE_URL : undefined);
+  const aiBaseUrl = data.AI_BASE_URL ?? (aiProvider === "groq" ? GROQ_BASE_URL : undefined);
 
   const aiModel =
     data.AI_MODEL ??

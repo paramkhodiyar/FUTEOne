@@ -8,12 +8,7 @@ export class AppError extends Error {
   public readonly code: ApiErrorCode;
   public readonly details?: ApiErrorDetail[];
 
-  constructor(
-    statusCode: number,
-    code: ApiErrorCode,
-    message: string,
-    details?: ApiErrorDetail[],
-  ) {
+  constructor(statusCode: number, code: ApiErrorCode, message: string, details?: ApiErrorDetail[]) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
@@ -34,12 +29,7 @@ export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json(payload);
 }
 
-export function errorHandler(
-  err: unknown,
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const requestId = req.requestId;
 
   if (err instanceof AppError) {

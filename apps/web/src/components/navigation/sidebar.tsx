@@ -28,9 +28,7 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
           F
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight text-text-primary">
-            FuteOne
-          </p>
+          <p className="truncate text-sm font-semibold leading-tight text-text-primary">FuteOne</p>
           <p className="truncate text-xs text-text-secondary">{orgName}</p>
         </div>
       </div>

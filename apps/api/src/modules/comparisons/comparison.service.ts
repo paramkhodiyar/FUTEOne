@@ -246,7 +246,10 @@ export async function submitManualComparisonChanges(params: {
     throw new AppError(404, "NOT_FOUND", "Comparison not found.");
   }
 
-  if (existing.status === "COMPLETED" && existing.changes.some((c) => c.reviewStatus !== "PENDING")) {
+  if (
+    existing.status === "COMPLETED" &&
+    existing.changes.some((c) => c.reviewStatus !== "PENDING")
+  ) {
     throw new AppError(
       409,
       "CONFLICT",

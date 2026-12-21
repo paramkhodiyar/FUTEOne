@@ -95,13 +95,10 @@ export default function ProjectDetailPage() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const created = await apiRequest<DocumentVersionDetail>(
-        `/projects/${projectId}/versions`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
+      const created = await apiRequest<DocumentVersionDetail>(`/projects/${projectId}/versions`, {
+        method: "POST",
+        body: formData,
+      });
 
       toast.success(`Uploaded ${created.fileName} as v${created.versionNumber}.`);
       await loadProject();
@@ -131,12 +128,13 @@ export default function ProjectDetailPage() {
       if (result.status === "FAILED") {
         toast.warning("Comparison saved with a recoverable AI error. Opening details.");
       } else {
-        toast.success(`Comparison v${result.oldVersionNumber} → v${result.newVersionNumber} ready.`);
+        toast.success(
+          `Comparison v${result.oldVersionNumber} → v${result.newVersionNumber} ready.`,
+        );
       }
       router.push(`/comparisons/${result.id}`);
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : "Could not start comparison.";
+      const message = err instanceof ApiClientError ? err.message : "Could not start comparison.";
       toast.error(message);
     } finally {
       setComparing(false);
@@ -217,7 +215,9 @@ export default function ProjectDetailPage() {
               : "No versions uploaded yet"
           }
           title={project.name}
-          description={project.description ?? "Manage immutable brief versions and inspect revisions."}
+          description={
+            project.description ?? "Manage immutable brief versions and inspect revisions."
+          }
           className="mb-0"
         />
       </div>
@@ -246,11 +246,7 @@ export default function ProjectDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-text-primary">Document preview</h2>
           {canCompare && previewOld && previewNew ? (
-            <Button
-              size="sm"
-              onClick={() => void handleRunComparison()}
-              disabled={comparing}
-            >
+            <Button size="sm" onClick={() => void handleRunComparison()} disabled={comparing}>
               <FileDiff className="h-3.5 w-3.5" aria-hidden="true" />
               {comparing
                 ? "Analyzing..."
@@ -348,9 +344,7 @@ export default function ProjectDetailPage() {
                       onClick={() => void handleSelectVersionForPreview(version.id)}
                       className={cn(
                         "flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors sm:flex-row sm:items-center sm:justify-between",
-                        isSelected
-                          ? "bg-sage-soft/70"
-                          : "bg-surface hover:bg-surface-subtle/60",
+                        isSelected ? "bg-sage-soft/70" : "bg-surface hover:bg-surface-subtle/60",
                       )}
                     >
                       <div className="flex min-w-0 flex-wrap items-center gap-2">

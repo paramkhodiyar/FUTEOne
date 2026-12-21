@@ -116,11 +116,41 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
     betaProjectId = bProj.rows[0]!.id;
 
     const passwordHash = await hashPassword(testPassword);
-    const userDefs: Array<{ org: string; email: string; name: string; role: UserRole; key: string }> = [
-      { org: alphaOrgId, email: emails.alphaDesigner, name: "Alpha Designer", role: "DESIGNER", key: "ad" },
-      { org: alphaOrgId, email: emails.alphaReviewer, name: "Alpha Reviewer", role: "REVIEWER", key: "ar" },
-      { org: alphaOrgId, email: emails.alphaMarketing, name: "Alpha Marketing", role: "MARKETING", key: "am" },
-      { org: betaOrgId, email: emails.betaReviewer, name: "Beta Reviewer", role: "REVIEWER", key: "br" },
+    const userDefs: Array<{
+      org: string;
+      email: string;
+      name: string;
+      role: UserRole;
+      key: string;
+    }> = [
+      {
+        org: alphaOrgId,
+        email: emails.alphaDesigner,
+        name: "Alpha Designer",
+        role: "DESIGNER",
+        key: "ad",
+      },
+      {
+        org: alphaOrgId,
+        email: emails.alphaReviewer,
+        name: "Alpha Reviewer",
+        role: "REVIEWER",
+        key: "ar",
+      },
+      {
+        org: alphaOrgId,
+        email: emails.alphaMarketing,
+        name: "Alpha Marketing",
+        role: "MARKETING",
+        key: "am",
+      },
+      {
+        org: betaOrgId,
+        email: emails.betaReviewer,
+        name: "Beta Reviewer",
+        role: "REVIEWER",
+        key: "br",
+      },
     ];
     for (const u of userDefs) {
       const inserted = await pool.query<{ id: string }>(
@@ -138,7 +168,9 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
     const pool = getDatabasePool();
     const orgIds = [alphaOrgId, betaOrgId].filter(Boolean);
     if (orgIds.length > 0) {
-      await pool.query("DELETE FROM document_versions WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
+      await pool.query("DELETE FROM document_versions WHERE organisation_id = ANY($1::uuid[])", [
+        orgIds,
+      ]);
       await pool.query("DELETE FROM projects WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
       await pool.query("DELETE FROM sessions WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
       await pool.query("DELETE FROM users WHERE organisation_id = ANY($1::uuid[])", [orgIds]);
@@ -154,9 +186,7 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
     const alpha = await loginAs(emails.alphaDesigner);
     const beta = await loginAs(emails.betaReviewer);
 
-    const alphaList = await request(app)
-      .get("/api/v1/projects")
-      .set("Cookie", alpha.sessionCookie);
+    const alphaList = await request(app).get("/api/v1/projects").set("Cookie", alpha.sessionCookie);
     expect(alphaList.status).toBe(200);
     expect(alphaList.body.data.map((p: { id: string }) => p.id)).toEqual([alphaProjectId]);
 
@@ -262,7 +292,10 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
       .post(`/api/v1/projects/${alphaProjectId}/versions`)
       .set("Cookie", designer.sessionCookie)
       .set("x-csrf-token", designer.csrfToken)
-      .attach("file", Buffer.from("nope"), { filename: "malware.exe", contentType: "application/octet-stream" });
+      .attach("file", Buffer.from("nope"), {
+        filename: "malware.exe",
+        contentType: "application/octet-stream",
+      });
     expect(unsupported.status).toBe(400);
 
     const empty = await request(app)
@@ -276,14 +309,20 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
       .post(`/api/v1/projects/${alphaProjectId}/versions`)
       .set("Cookie", designer.sessionCookie)
       .set("x-csrf-token", designer.csrfToken)
-      .attach("file", Buffer.from([0x00, 0x01, 0x02, 0x03]), { filename: "binary.txt", contentType: "text/plain" });
+      .attach("file", Buffer.from([0x00, 0x01, 0x02, 0x03]), {
+        filename: "binary.txt",
+        contentType: "text/plain",
+      });
     expect(binaryTxt.status).toBe(400);
 
     const fakePdf = await request(app)
       .post(`/api/v1/projects/${alphaProjectId}/versions`)
       .set("Cookie", designer.sessionCookie)
       .set("x-csrf-token", designer.csrfToken)
-      .attach("file", Buffer.from("not actually a pdf"), { filename: "fake.pdf", contentType: "application/pdf" });
+      .attach("file", Buffer.from("not actually a pdf"), {
+        filename: "fake.pdf",
+        contentType: "application/pdf",
+      });
     expect(fakePdf.status).toBe(400);
   });
 });
