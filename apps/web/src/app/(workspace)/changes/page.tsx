@@ -3,13 +3,14 @@
 import type { ChangeListItem, ProjectSummary, ReviewStatus } from "@futeone/contracts";
 import { ArrowRight, CheckCircle2, Clock, FileDiff, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
@@ -40,6 +41,9 @@ export default function ChangesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const [contentKey, setContentKey] = useState("init");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +55,11 @@ export default function ChangesPage() {
   }, [search]);
 
   const loadChanges = useCallback(async () => {
-    setLoading(true);
+    if (hasLoadedRef.current) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const qs = new URLSearchParams({
@@ -77,10 +85,13 @@ export default function ChangesPage() {
       setChanges(changeResult.data);
       setTotalCount(changeResult.totalCount ?? changeResult.data.length);
       setProjects(projectData);
+      setContentKey(`${statusFilter}-${projectFilter}-${debouncedSearch}-${page}`);
+      hasLoadedRef.current = true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load changes.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [canReadPending, statusFilter, projectFilter, debouncedSearch, page]);
 
@@ -109,29 +120,15 @@ export default function ChangesPage() {
             />
 
             {canReadPending ? (
-              <div
-                role="group"
-                aria-label="Filter by status"
-                className="flex items-center rounded-md border border-border bg-surface-subtle p-0.5"
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <button
-                    key={option.label}
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter(option.value);
-                      setPage(1);
-                    }}
-                    className={
-                      statusFilter === option.value
-                        ? "rounded-sm bg-surface px-2.5 py-1 text-xs font-medium text-text-primary shadow-xs"
-                        : "rounded-sm px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary"
-                    }
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabs
+                ariaLabel="Filter by status"
+                options={STATUS_OPTIONS}
+                value={statusFilter}
+                onChange={(nextStatus) => {
+                  setStatusFilter(nextStatus);
+                  setPage(1);
+                }}
+              />
             ) : (
               <Badge variant="approved">Approved only</Badge>
             )}
@@ -199,7 +196,16 @@ export default function ChangesPage() {
         />
       ) : (
         <>
-          <section className="grid gap-4 md:grid-cols-2" aria-label="Change feed">
+          <section
+            key={contentKey}
+            className={
+              refreshing
+                ? "grid gap-4 opacity-50 transition-all duration-200 md:grid-cols-2"
+                : "animate-futeone-page-enter grid gap-4 transition-all duration-200 md:grid-cols-2"
+            }
+            aria-label="Change feed"
+            aria-busy={refreshing}
+          >
             {changes.map((change) => (
               <Card
                 key={change.id}

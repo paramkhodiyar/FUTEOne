@@ -2,7 +2,7 @@
 
 import type { DocumentVersionDetail } from "@futeone/contracts";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { VersionPreviewPane } from "./version-preview-pane";
 
 export interface DocumentComparisonPreviewProps {
@@ -10,11 +10,6 @@ export interface DocumentComparisonPreviewProps {
   newVersion: DocumentVersionDetail;
 }
 
-/**
- * Responsive document preview:
- * - Desktop/tablet (`md:`+): side-by-side 2-column CSS Grid.
- * - Mobile (`<md`): segmented Old / New tab switcher so text stays readable.
- */
 export function DocumentComparisonPreview({
   oldVersion,
   newVersion,
@@ -27,42 +22,20 @@ export function DocumentComparisonPreview({
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        role="tablist"
-        aria-label="Choose document version to preview"
-        className="grid grid-cols-2 rounded-md border border-border bg-surface-subtle p-1 md:hidden"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeMobilePane === "old"}
-          onClick={() => setActiveMobilePane("old")}
-          className={cn(
-            "rounded-sm px-3 py-1.5 text-xs font-medium transition-colors",
-            activeMobilePane === "old"
-              ? "bg-surface text-text-primary shadow-xs"
-              : "text-text-secondary hover:text-text-primary",
-          )}
-        >
-          Previous (v{oldVersion.versionNumber})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeMobilePane === "new"}
-          onClick={() => setActiveMobilePane("new")}
-          className={cn(
-            "rounded-sm px-3 py-1.5 text-xs font-medium transition-colors",
-            activeMobilePane === "new"
-              ? "bg-surface text-text-primary shadow-xs"
-              : "text-text-secondary hover:text-text-primary",
-          )}
-        >
-          New (v{newVersion.versionNumber})
-        </button>
+      <div className="md:hidden">
+        <SegmentedTabs
+          ariaLabel="Choose document version to preview"
+          value={activeMobilePane}
+          onChange={setActiveMobilePane}
+          className="grid w-full grid-cols-2"
+          options={[
+            { label: `Previous (v${oldVersion.versionNumber})`, value: "old" },
+            { label: `New (v${newVersion.versionNumber})`, value: "new" },
+          ]}
+        />
       </div>
 
-      <div className="md:hidden">
+      <div key={activeMobilePane} className="animate-futeone-page-enter md:hidden">
         {activeMobilePane === "old" ? (
           <VersionPreviewPane label="Previous" version={oldVersion} badgeVariant="neutral" />
         ) : (
