@@ -16,7 +16,10 @@ export function DialogOverlay({
 }: ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
-      className={cn("fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-[1px]", className)}
+      className={cn(
+        "futeone-overlay fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-[1px]",
+        className,
+      )}
       {...props}
     />
   );
@@ -32,7 +35,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface p-5 shadow-lg",
+          "futeone-dialog fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface p-5 shadow-lg",
           className,
         )}
         {...props}
@@ -40,7 +43,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="absolute right-4 top-4 rounded-sm p-1 text-text-secondary hover:bg-surface-subtle hover:text-text-primary"
+          className="absolute right-4 top-4 rounded-sm p-1 text-text-secondary transition-colors hover:bg-surface-subtle hover:text-text-primary"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>

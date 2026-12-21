@@ -655,8 +655,9 @@ export function InteractiveVersionGraph({
 
           {hovered ? (
             <div
+              key={`${hovered.kind}-${hovered.id}`}
               className={cn(
-                "pointer-events-auto absolute z-30 w-80 max-w-[calc(100%-2rem)] rounded-xl border border-border bg-surface p-3.5 shadow-lg transition-all duration-150",
+                "animate-futeone-popover pointer-events-auto absolute z-30 w-80 max-w-[calc(100%-2rem)] rounded-xl border border-border bg-surface p-3.5 shadow-lg",
                 popoverTop ? "bottom-4" : "top-4",
               )}
               style={{ left: `${popoverLeftPct}%` }}

@@ -50,12 +50,18 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "relative flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-150",
                 isActive
                   ? "bg-sage-soft text-sage-strong"
                   : "text-text-secondary hover:bg-surface-subtle hover:text-text-primary",
               )}
             >
+              {isActive ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-sage-strong"
+                />
+              ) : null}
               <span className="flex items-center gap-2.5">
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>

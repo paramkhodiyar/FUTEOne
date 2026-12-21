@@ -16,7 +16,10 @@ export function SheetOverlay({
 }: ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
-      className={cn("fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-[1px]", className)}
+      className={cn(
+        "futeone-overlay fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-[1px]",
+        className,
+      )}
       {...props}
     />
   );
@@ -29,7 +32,7 @@ export function SheetContent({
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { side?: "bottom" | "right" | "left" }) {
   const sideClasses = {
-    bottom: "inset-x-0 bottom-0 max-h-[85vh] rounded-t-lg border-t pb-safe",
+    bottom: "futeone-sheet-bottom inset-x-0 bottom-0 max-h-[85vh] rounded-t-lg border-t pb-safe",
     right: "inset-y-0 right-0 h-full w-full max-w-sm border-l",
     left: "inset-y-0 left-0 h-full w-full max-w-xs border-r",
   }[side];
