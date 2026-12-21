@@ -18,7 +18,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,css}\"",
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @briefline/api db:migrate",
-    "db:status": "pnpm --filter @briefline/api db:status"
+    "db:status": "pnpm --filter @briefline/api db:status",
+    "db:seed": "pnpm --filter @briefline/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

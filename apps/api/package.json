@@ -10,10 +10,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:migrate": "tsx src/infrastructure/database/migrate.ts up",
-    "db:status": "tsx src/infrastructure/database/migrate.ts status"
+    "db:status": "tsx src/infrastructure/database/migrate.ts status",
+    "db:seed": "tsx src/scripts/seed.ts"
   },
   "dependencies": {
     "@briefline/contracts": "workspace:*",
+    "argon2": "^0.45.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
@@ -23,6 +26,7 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^22.15.0",
