@@ -1,0 +1,92 @@
+import { z } from "zod";
+import { createApiSuccessSchema } from "./api.js";
+import { changeKindSchema, impactTypeSchema, reviewStatusSchema } from "./comparisons.js";
+import { departmentSchema } from "./permissions.js";
+
+export const changeIdParamSchema = z.object({
+  changeId: z.string().uuid("Invalid change ID."),
+});
+
+export const reviewDecisionTypeSchema = z.enum(["APPROVED", "REJECTED"]);
+export type ReviewDecisionType = z.infer<typeof reviewDecisionTypeSchema>;
+
+export const listChangesQuerySchema = z.object({
+  status: reviewStatusSchema.optional(),
+  projectId: z.string().uuid("Invalid project ID.").optional(),
+  department: departmentSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+});
+
+export type ListChangesQuery = z.infer<typeof listChangesQuerySchema>;
+
+export const reviewDecisionRequestSchema = z.object({
+  comment: z.string().trim().max(1000).optional(),
+});
+
+export type ReviewDecisionRequest = z.infer<typeof reviewDecisionRequestSchema>;
+
+export const reviewDecisionRecordSchema = z.object({
+  id: z.string().uuid(),
+  changeId: z.string().uuid(),
+  reviewerId: z.string().uuid(),
+  reviewerName: z.string(),
+  reviewerEmail: z.string().email(),
+  decision: reviewDecisionTypeSchema,
+  comment: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export type ReviewDecisionRecord = z.infer<typeof reviewDecisionRecordSchema>;
+
+export const changeListItemSchema = z.object({
+  id: z.string().uuid(),
+  comparisonId: z.string().uuid(),
+  projectId: z.string().uuid(),
+  projectName: z.string(),
+  oldVersionNumber: z.number().int().positive(),
+  newVersionNumber: z.number().int().positive(),
+  field: z.string(),
+  changeKind: changeKindSchema,
+  oldValue: z.string().nullable(),
+  newValue: z.string().nullable(),
+  evidence: z.object({
+    old: z.string(),
+    new: z.string(),
+  }),
+  evidenceVerified: z.boolean(),
+  affectedDepartments: z.array(departmentSchema),
+  suggestedAction: z.string(),
+  impactType: impactTypeSchema,
+  reviewStatus: reviewStatusSchema,
+  latestDecision: reviewDecisionRecordSchema.nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type ChangeListItem = z.infer<typeof changeListItemSchema>;
+
+export const changeDetailSchema = changeListItemSchema.extend({
+  oldFileName: z.string(),
+  newFileName: z.string(),
+  decisions: z.array(reviewDecisionRecordSchema),
+});
+
+export type ChangeDetail = z.infer<typeof changeDetailSchema>;
+
+export const auditLogRecordSchema = z.object({
+  id: z.string().uuid(),
+  actorId: z.string().uuid().nullable(),
+  actorName: z.string().nullable(),
+  eventType: z.string(),
+  targetType: z.string(),
+  targetReference: z.string(),
+  metadata: z.record(z.unknown()),
+  createdAt: z.string(),
+});
+
+export type AuditLogRecord = z.infer<typeof auditLogRecordSchema>;
+
+export const changeListResponseSchema = createApiSuccessSchema(z.array(changeListItemSchema));
+export const changeDetailResponseSchema = createApiSuccessSchema(changeDetailSchema);
+export const auditLogListResponseSchema = createApiSuccessSchema(z.array(auditLogRecordSchema));
