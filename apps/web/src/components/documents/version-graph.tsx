@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiClientError, downloadApiFile } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { formatBytes } from "./version-preview-pane";
+import { formatBytes, formatFileTypeLabel } from "./version-preview-pane";
 
 export interface VersionGraphProps {
   projectId: string;
@@ -104,7 +104,7 @@ export function VersionGraph({
                       </Badge>
                       <Badge variant="neutral">
                         <FileText className="h-3 w-3" aria-hidden="true" />
-                        {version.mimeType === "application/pdf" ? "PDF" : "TXT"}
+                        {formatFileTypeLabel(version.mimeType)}
                       </Badge>
                     </div>
                     <p className="mt-1 text-xs text-text-secondary">

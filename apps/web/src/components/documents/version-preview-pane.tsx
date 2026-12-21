@@ -9,6 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiClientError, downloadApiFile } from "@/lib/api-client";
 
+export function formatFileTypeLabel(mimeType: string): string {
+  if (mimeType === "application/pdf") {
+    return "PDF";
+  }
+  if (mimeType.includes("wordprocessingml")) {
+    return "DOCX";
+  }
+  return "TXT";
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {
     return `${bytes} B`;
@@ -82,7 +92,7 @@ export function VersionPreviewPane({
         <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           <span className="inline-flex items-center gap-1">
             <FileText className="h-3 w-3" aria-hidden="true" />
-            {version.mimeType === "application/pdf" ? "PDF" : "TXT"}
+            {formatFileTypeLabel(version.mimeType)}
           </span>
           <span>·</span>
           <span>Uploaded by {version.uploadedBy.displayName}</span>

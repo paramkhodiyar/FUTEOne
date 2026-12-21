@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./version-preview-pane";
 
-const ALLOWED_EXTENSIONS = [".txt", ".pdf"];
+const ALLOWED_EXTENSIONS = [".txt", ".pdf", ".docx"];
 const MAX_CLIENT_BYTES = 5 * 1024 * 1024;
 
 export interface UploadDropzoneProps {
@@ -32,7 +32,7 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
     const lower = file.name.toLowerCase();
     const validExt = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
     if (!validExt) {
-      setClientError("Only .txt and text-based .pdf files are supported.");
+      setClientError("Only .txt, text-based .pdf, and .docx files are supported.");
       setSelectedFile(null);
       return;
     }
@@ -126,12 +126,13 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
         <div className="mt-2.5 flex items-center gap-1.5">
           <Badge variant="neutral">.TXT</Badge>
           <Badge variant="neutral">.PDF (text-based)</Badge>
+          <Badge variant="neutral">.DOCX</Badge>
         </div>
 
         <input
           ref={inputRef}
           type="file"
-          accept=".txt,.pdf,text/plain,application/pdf"
+          accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="sr-only"
           aria-label="Choose brief file"
           onChange={handleChange}

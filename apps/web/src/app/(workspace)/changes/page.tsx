@@ -1,9 +1,19 @@
 "use client";
 
 import type { ChangeListItem, ProjectSummary, ReviewStatus } from "@futeone/contracts";
-import { ArrowRight, CheckCircle2, Clock, FileDiff, RefreshCw, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileDiff,
+  Loader2,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +25,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { useAuth } from "@/features/auth/auth-provider";
-import { apiRequest, apiRequestWithMeta } from "@/lib/api-client";
+import { ApiClientError, apiRequest, apiRequestWithMeta, downloadApiFile } from "@/lib/api-client";
 
 const PAGE_SIZE = 8;
 
@@ -42,6 +52,7 @@ export default function ChangesPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const hasLoadedRef = useRef(false);
   const [contentKey, setContentKey] = useState("init");
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +110,34 @@ export default function ChangesPage() {
     void loadChanges();
   }, [loadChanges]);
 
+  async function handleExportCsv() {
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams();
+      if (canReadPending && statusFilter) {
+        qs.set("status", statusFilter);
+      } else if (!canReadPending) {
+        qs.set("status", "APPROVED");
+      }
+      if (projectFilter) {
+        qs.set("projectId", projectFilter);
+      }
+      if (debouncedSearch) {
+        qs.set("q", debouncedSearch);
+      }
+      const query = qs.toString();
+      await downloadApiFile(
+        `/changes/export${query ? `?${query}` : ""}`,
+        `futeone-changes-${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+      toast.success("Change log exported as CSV.");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Could not export CSV.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -149,6 +188,21 @@ export default function ChangesPage() {
                 </option>
               ))}
             </Select>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => void handleExportCsv()}
+              disabled={exporting || totalCount === 0}
+            >
+              {exporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
+              Export CSV
+            </Button>
           </div>
         }
       />
