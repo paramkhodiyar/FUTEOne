@@ -1,5 +1,6 @@
 import type { DocumentVersionDetail, DocumentVersionSummary } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
+import type { AllowedMimeType } from "./document-parser.js";
 
 interface VersionSummaryRow {
   id: string;
@@ -113,7 +114,7 @@ export interface VersionDownloadRecord {
   id: string;
   versionNumber: number;
   fileName: string;
-  mimeType: "text/plain" | "application/pdf";
+  mimeType: AllowedMimeType;
   sizeBytes: number;
   storageKey: string;
 }
@@ -127,7 +128,7 @@ export async function findVersionForDownload(
     id: string;
     version_number: number;
     file_name: string;
-    mime_type: "text/plain" | "application/pdf";
+    mime_type: AllowedMimeType;
     size_bytes: number;
     storage_key: string;
   }>(
@@ -162,7 +163,7 @@ export async function insertNextDocumentVersion(params: {
   projectId: string;
   uploadedById: string;
   fileName: string;
-  mimeType: "text/plain" | "application/pdf";
+  mimeType: AllowedMimeType;
   sizeBytes: number;
   sha256: string;
   storageKey: string;

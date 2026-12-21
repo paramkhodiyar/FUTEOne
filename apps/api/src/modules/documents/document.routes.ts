@@ -14,6 +14,7 @@ import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { uploadRateLimiter } from "../../middleware/rate-limit.js";
+import { DOCX_MIME_TYPE } from "./document-parser.js";
 import {
   downloadProjectVersion,
   getProjectVersionDetail,
@@ -93,7 +94,11 @@ documentRouter.get(
     const file = await downloadProjectVersion(req.tenant!.organisationId, projectId, versionId);
     const safeName = file.fileName.replace(/["\\\r\n]/g, "_");
     const contentType =
-      file.mimeType === "application/pdf" ? "application/pdf" : "text/plain; charset=utf-8";
+      file.mimeType === "application/pdf"
+        ? "application/pdf"
+        : file.mimeType === DOCX_MIME_TYPE
+          ? DOCX_MIME_TYPE
+          : "text/plain; charset=utf-8";
 
     res.setHeader("Content-Type", contentType);
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
@@ -113,7 +118,11 @@ documentRouter.post(
   async (req, res) => {
     const { projectId } = projectIdParamSchema.parse(req.params);
     if (!req.file) {
-      throw new AppError(400, "BAD_REQUEST", "Select a .txt or text-based .pdf file to upload.");
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "Select a .txt, text-based .pdf, or .docx file to upload.",
+      );
     }
 
     const version = await uploadDocumentVersion({

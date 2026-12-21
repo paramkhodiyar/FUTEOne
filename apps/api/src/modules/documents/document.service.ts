@@ -3,7 +3,7 @@ import type { DocumentVersionDetail, DocumentVersionSummary } from "@futeone/con
 import { privateStorage } from "../../infrastructure/storage/local-storage.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { findProjectByTenant } from "../projects/project.repository.js";
-import { validateAndExtractDocument } from "./document-parser.js";
+import { validateAndExtractDocument, type AllowedMimeType } from "./document-parser.js";
 import {
   findVersionById,
   findVersionForDownload,
@@ -40,7 +40,7 @@ export async function downloadProjectVersion(
   versionId: string,
 ): Promise<{
   fileName: string;
-  mimeType: "text/plain" | "application/pdf";
+  mimeType: AllowedMimeType;
   content: Buffer;
 }> {
   const version = await findVersionForDownload(organisationId, projectId, versionId);

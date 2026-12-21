@@ -1,14 +1,18 @@
 import crypto from "node:crypto";
 import path from "node:path";
+import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { getEnv } from "../../config/env.js";
 import { AppError } from "../../middleware/error-handler.js";
 
-export type AllowedMimeType = "text/plain" | "application/pdf";
+export const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
+
+export type AllowedMimeType = "text/plain" | "application/pdf" | typeof DOCX_MIME_TYPE;
 
 export interface ParsedUploadedDocument {
   sanitizedFileName: string;
-  extension: ".txt" | ".pdf";
+  extension: ".txt" | ".pdf" | ".docx";
   mimeType: AllowedMimeType;
   sizeBytes: number;
   sha256: string;
@@ -16,6 +20,7 @@ export interface ParsedUploadedDocument {
 }
 
 const PDF_MAGIC = Buffer.from("%PDF-", "ascii");
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 function sanitizeFileName(originalName: string): string {
   const base = path.basename(originalName || "document");
@@ -73,8 +78,12 @@ export async function validateAndExtractDocument(file: {
   const sanitizedFileName = sanitizeFileName(file.originalname);
   const ext = path.extname(sanitizedFileName).toLowerCase();
 
-  if (ext !== ".txt" && ext !== ".pdf") {
-    throw new AppError(400, "BAD_REQUEST", "Only .txt and text-based .pdf files are supported.");
+  if (ext !== ".txt" && ext !== ".pdf" && ext !== ".docx") {
+    throw new AppError(
+      400,
+      "BAD_REQUEST",
+      "Only .txt, text-based .pdf, and .docx files are supported.",
+    );
   }
 
   let mimeType: AllowedMimeType;
@@ -94,7 +103,7 @@ export async function validateAndExtractDocument(file: {
 
     mimeType = "text/plain";
     extractedText = normalizeExtractedText(file.buffer.toString("utf8"));
-  } else {
+  } else if (ext === ".pdf") {
     const allowedPdfMimes = new Set(["application/pdf", "application/octet-stream"]);
     if (file.mimetype && !allowedPdfMimes.has(file.mimetype.toLowerCase())) {
       throw new AppError(400, "BAD_REQUEST", "Invalid MIME type for a PDF document.");
@@ -125,6 +134,34 @@ export async function validateAndExtractDocument(file: {
         400,
         "BAD_REQUEST",
         "Could not read text from the PDF. Ensure it is a valid, unencrypted, text-based PDF.",
+      );
+    }
+  } else {
+    const allowedDocxMimes = new Set([
+      DOCX_MIME_TYPE,
+      "application/zip",
+      "application/octet-stream",
+    ]);
+    if (file.mimetype && !allowedDocxMimes.has(file.mimetype.toLowerCase())) {
+      throw new AppError(400, "BAD_REQUEST", "Invalid MIME type for a DOCX document.");
+    }
+    if (file.buffer.length < ZIP_MAGIC.length || !file.buffer.subarray(0, 4).equals(ZIP_MAGIC)) {
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "The uploaded DOCX file is invalid or corrupted (missing ZIP header).",
+      );
+    }
+
+    mimeType = DOCX_MIME_TYPE;
+    try {
+      const result = await mammoth.extractRawText({ buffer: file.buffer });
+      extractedText = normalizeExtractedText(result.value ?? "");
+    } catch {
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "Could not read text from the DOCX file. Ensure it is a valid, unencrypted Word (.docx) document.",
       );
     }
   }
