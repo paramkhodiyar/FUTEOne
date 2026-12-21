@@ -2,149 +2,221 @@
 
 > **Every change, clearly traced.**
 
-FuteOne is a multi-tenant, AI-assisted project brief change management web application built for the FUTÉ Full-Stack AI Developer Practical Assessment.
+FuteOne is a multi-tenant, AI-assisted project brief change management platform built for the FUTÉ Full-Stack AI Developer Practical Assessment and co-developed with **Antigravity Gemini**.
 
-1. **Designers** upload immutable `.txt` or text-based `.pdf` brief revisions and preview versions side-by-side (or via segmented tabs on mobile).
-2. A **deterministic diff engine** + server-side **AI analyzer** (Groq or OpenAI-compatible) identifies semantic changes with verbatim source evidence and `EXPLICIT` / `INFERRED` labels.
-3. A **manual verification fallback** lets Designers verify changes directly against the deterministic diff whenever AI is unconfigured or unavailable.
-4. **Reviewers** approve (optional note) or reject (required reason) pending changes atomically with append-only decision history and audit logs.
-5. **Affected teams** receive persistent in-app notifications in the Topbar bell dropdown (and full `/notifications` inbox). Rejected changes return feedback directly to Designers and never enter Marketing/Sales feeds.
+It tracks every revision of a real-estate project brief from upload through evidence-backed analysis, human approval, rework, archival, and department notifications — supporting multiple independent organisations inside a single reusable codebase.
 
 ---
 
-## Architecture sketch
+## End-to-end workflow
+
+```mermaid
+flowchart LR
+  D["Designer<br/>Uploads v1 / v2 / v3<br/>(.txt, .pdf, .docx)"] --> DIFF["Deterministic Diff<br/>+ Evidence Validator"]
+  DIFF --> AI["Server-Side AI<br/>(Groq / OpenAI-compatible)"]
+  DIFF --> MAN["Manual Verification<br/>(Fallback if AI is down)"]
+  AI --> REV["Reviewer · New Approvals<br/>Approve or Reject (comment required)"]
+  MAN --> REV
+  REV -->|Approved| FEED["Approved Change Feed<br/>+ Marketing / Sales Alerts"]
+  REV -->|Rejected + reason| REW["Designer · Revisions<br/>Inspects details, sets Priority 1–3,<br/>uploads corrected version"]
+  REW --> REAPP["Reviewer · Reapprovals<br/>Sorted by Priority (1 → 3, earliest)"]
+  REAPP -->|Approved| ARCH["Archive<br/>(Closed & read-only)"]
+```
+
+---
+
+## System design
+
+```mermaid
+flowchart LR
+  subgraph Client["Browser Client"]
+    UI["Next.js 16 + React 19<br/>Tailwind v4 · Interactive SVG Graph"]
+  end
+
+  subgraph Edge["Same-Origin Proxy"]
+    RW["/api/v1 Rewrite<br/>HttpOnly Session + CSRF Cookies"]
+  end
+
+  subgraph API["Express 5 Modular Monolith (apps/api)"]
+    MW["Helmet · CORS · no-store · Request ID<br/>Redacted Pino Logs · Rate Limiting"]
+    AUTH["Argon2id · SHA-256 Sessions<br/>Central RBAC · Tenant Context"]
+    DOM["Modules: auth · organisations · dashboard<br/>projects · documents · comparisons<br/>changes · notifications · audit"]
+  end
+
+  subgraph Infra["Storage & Services"]
+    PG[("PostgreSQL 15+<br/>Composite Tenant FKs")]
+    FS[("Private Storage<br/>TXT / PDF / DOCX originals")]
+    LLM["AI API<br/>(Server-side only)"]
+  end
+
+  UI --> RW --> MW --> AUTH --> DOM
+  DOM --> PG
+  DOM --> FS
+  DOM --> LLM
+```
+
+---
+
+## Database ERD
+
+Every tenant-owned table includes `organisation_id` and composite foreign keys so PostgreSQL itself prevents cross-tenant or cross-project data links.
+
+```mermaid
+erDiagram
+  organisations ||--o{ users : "owns"
+  organisations ||--o{ projects : "owns"
+  organisations ||--o{ audit_logs : "records"
+
+  users ||--o{ sessions : "authenticates"
+  users ||--o{ document_versions : "uploads"
+  users ||--o{ comparisons : "creates"
+  users ||--o{ review_decisions : "decides"
+  users ||--o{ notifications : "receives"
+
+  projects ||--o{ document_versions : "contains"
+  projects ||--o{ comparisons : "tracks"
+
+  document_versions ||--o{ comparisons : "old / new"
+  document_versions ||--o{ detected_changes : "rework version"
+
+  comparisons ||--o{ detected_changes : "produces"
+  detected_changes ||--o{ review_decisions : "history"
+  detected_changes ||--o{ notifications : "triggers"
+
+  organisations {
+    uuid id PK
+    text name
+    text slug UK
+    jsonb settings
+  }
+  users {
+    uuid id PK
+    uuid organisation_id FK
+    text email UK
+    text role "DESIGNER | REVIEWER | MARKETING | SALES"
+  }
+  sessions {
+    uuid id PK
+    text token_hash UK
+    uuid user_id FK
+    uuid organisation_id FK
+    text csrf_token
+  }
+  projects {
+    uuid id PK
+    uuid organisation_id FK
+    text name
+    text slug
+  }
+  document_versions {
+    uuid id PK
+    uuid organisation_id FK
+    uuid project_id FK
+    int version_number
+    text mime_type "txt | pdf | docx"
+    text storage_key UK
+    text extracted_text
+  }
+  comparisons {
+    uuid id PK
+    uuid organisation_id FK
+    uuid project_id FK
+    uuid old_version_id FK
+    uuid new_version_id FK
+    text status "PENDING | PROCESSING | COMPLETED | FAILED"
+    jsonb diff_lines
+  }
+  detected_changes {
+    uuid id PK
+    uuid organisation_id FK
+    uuid project_id FK
+    uuid comparison_id FK
+    text field
+    text review_status "PENDING | APPROVED | REJECTED"
+    int priority "1..3"
+    uuid resolved_by_version_id FK
+    timestamptz closed_at
+  }
+  review_decisions {
+    uuid id PK
+    uuid organisation_id FK
+    uuid change_id FK
+    uuid reviewer_id FK
+    text decision "APPROVED | REJECTED"
+    text comment
+  }
+  notifications {
+    uuid id PK
+    uuid organisation_id FK
+    uuid user_id FK
+    uuid change_id FK
+    text type "CHANGE_APPROVED | CHANGE_REJECTED"
+    timestamptz read_at
+  }
+  audit_logs {
+    uuid id PK
+    uuid organisation_id FK
+    uuid actor_id FK
+    text event_type
+    jsonb metadata
+  }
+```
+
+---
+
+## Project structure
 
 ```text
-Browser (Next.js 16 + React 19 + Tailwind v4)
-  │  Same-origin /api/v1 proxy rewrite (HttpOnly session cookie + x-csrf-token)
-  ▼
-Express 5 API (/api/v1)
-  ├── Helmet, CORS, Cache-Control: no-store, Pino redacted logs, Request ID
-  ├── Endpoint-specific rate limiting (login, upload, AI comparison, approvals, reads)
-  ├── Server-managed sessions (SHA-256 hashed tokens in PostgreSQL)
-  ├── Central RBAC middleware (ROLE_PERMISSIONS) + tenant context derivation
-  └── Modules: auth, organisations, dashboard, projects, documents, comparisons, changes, notifications, audit
-        ├── PostgreSQL (direct `pg` pool + SQL migrations + composite tenant FKs)
-        ├── Private local storage adapter (swappable interface for S3/R2)
-        └── Server-side Groq / OpenAI-compatible API
-```
-
-See [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/api.md](docs/api.md), [docs/deployment.md](docs/deployment.md), and [docs/demo-guide.md](docs/demo-guide.md) for details.
-
----
-
-## Monorepo structure
-
-```text
-apps/
-  api/        Express 5 + TypeScript + PostgreSQL (`pg`) + SQL migrations + Vitest tests
-  web/        Next.js 16 + TypeScript + Tailwind v4 + reusable Radix UI components
-packages/
-  contracts/  Shared Zod schemas, types, and central RBAC permission matrix
-docs/         Architecture, security, and API documentation
+FuteOne/
+├── apps/
+│   ├── api/                 Express 5 modular monolith + PostgreSQL (`pg`)
+│   │   ├── migrations/      Versioned SQL schema migrations (001–010)
+│   │   ├── sample-briefs/   Fictional demo briefs (Cedar Heights, Harbor Pavilion, Orchard Terrace, Maple Court)
+│   │   └── src/
+│   │       ├── config/      Zod-validated environment config
+│   │       ├── infrastructure/  PostgreSQL pool, private storage, Pino logger, AI client
+│   │       ├── middleware/  Auth, CSRF, RBAC, rate limiting, error handler
+│   │       ├── modules/     Domain modules (auth, projects, documents, comparisons, changes, notifications, dashboard, organisations, audit)
+│   │       └── scripts/     Idempotent demo seed script
+│   └── web/                 Next.js 16 App Router frontend (Tailwind v4)
+│       └── src/
+│           ├── app/         Workspace routes: /overview, /projects, /versions, /revisions, /changes, /approvals, /notifications, /settings
+│           ├── components/  Reusable UI primitives, SVG version graph, project picker, upload dropzone, dialogs
+│           ├── features/    Auth provider & session state
+│           └── lib/         Same-origin API client & safe file downloader
+├── packages/
+│   └── contracts/           Shared Zod schemas, API types, and central RBAC matrix (`ROLE_PERMISSIONS`)
+└── docs/                    Deep-dive guides (architecture, API, security, deployment, demo script)
 ```
 
 ---
 
-## Local setup
+## Key workspace pages
 
-### Prerequisites
-- Node.js `>= 20`
-- `pnpm` `>= 10`
-- PostgreSQL 15+ running locally
-
-### 1. Install dependencies
-
-```bash
-pnpm install
-```
-
-### 2. Configure environment variables
-
-Copy `.env.example` to `.env` and fill in your local values (never commit `.env`):
-
-| Variable | Purpose |
+| Route | Purpose |
 |---|---|
-| `DATABASE_URL` | PostgreSQL URL for development (e.g. `postgresql://USER@localhost:5432/futeone_dev`) |
-| `TEST_DATABASE_URL` | Dedicated isolated test DB (name must include `test`) |
-| `API_PORT` | Express API port (default `4000`) |
-| `ALLOWED_ORIGINS` | Allowed browser origins (default `http://localhost:3000`) |
-| `COOKIE_SECURE` | Defaults to `true` in production and `false` locally |
-| `STORAGE_DIR` | Private upload storage directory (default `./storage/private`) |
-| `MAX_UPLOAD_BYTES` | Upload cap in bytes (default `5242880` = 5 MB) |
-| `GROQ_API_KEY` | Optional free-tier Groq API key (server-side only) |
-| `GROQ_MODEL` | Default `openai/gpt-oss-120b` |
-| `OPENAI_API_KEY` | Optional OpenAI API key (server-side only) |
-| `OPENAI_MODEL` | Default `gpt-4o-mini` |
-| `AI_PROVIDER` / `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | Optional custom OpenAI-compatible provider (e.g. Gemini, OpenRouter) |
-| `SEED_ALPHA_DESIGNER_PASSWORD` | Demo seed password (8+ chars, dev only) |
-| `SEED_ALPHA_REVIEWER_PASSWORD` | Demo seed password (8+ chars, dev only) |
-| `SEED_ALPHA_MARKETING_PASSWORD` | Demo seed password (8+ chars, dev only) |
-| `SEED_BETA_REVIEWER_PASSWORD` | Demo seed password (8+ chars, dev only) |
-
-### 3. Create databases, migrate, and seed
-
-```bash
-createdb futeone_dev
-createdb futeone_test
-pnpm db:migrate
-pnpm db:seed
-```
-
-Seeded synthetic demo accounts (passwords come strictly from your local `.env`):
-- `alpha-designer@alpha.example` (Alpha Developments · Designer)
-- `alpha-reviewer@alpha.example` (Alpha Developments · Reviewer)
-- `alpha-marketing@alpha.example` (Alpha Developments · Marketing)
-- `beta-reviewer@beta.example` (Beta Properties · Reviewer)
-
-In `NODE_ENV=development`, `/login` includes a **Dev credentials** toggle switch to fill or quick-login using those local `.env` values. Both the toggle and `/api/v1/auth/demo-accounts` are completely disabled in production (`404`).
-
-### 4. Run locally
-
-```bash
-pnpm dev
-```
-
-- Web app: `http://localhost:3000`
-- API server: `http://127.0.0.1:4000/api/v1/health`
+| `/overview` | Role-aware KPIs, quick actions, recent changes, and latest alerts |
+| `/projects` | Searchable, paginated project list with architectural icon cards |
+| `/projects/[projectId]` | Immutable `.txt` / `.pdf` / `.docx` uploads, side-by-side preview, arbitrary pair selector, and secure downloads |
+| `/versions` | Scalable Cards/Table project directory leading to the **interactive SVG node-and-edge version graph** with hover cards & reviewer comments |
+| `/revisions` | Dedicated searchable, paginated **Needs rework** & **Archive** space for rejected items |
+| `/approvals` | Split **New approvals** & **Reapprovals** queues with search, project picker, and **Priority (1 → 3, earliest)** sorting |
+| `/changes` | Role-scoped change register with search, sliding status tabs, pagination, and formula-safe **Export CSV** |
+| `/notifications` | Full searchable alert inbox linked from the Topbar notification bell |
+| `/settings` | Organisation name, tagline, and configurable approval comment policy |
 
 ---
 
-## Verification & test commands
+## Multi-tenancy without separate codebases
 
-```bash
-pnpm db:status
-pnpm typecheck
-pnpm test
-pnpm exec eslint --max-warnings 0 .
-pnpm format:check
-pnpm build
-```
-
-Automated tests run strictly against `TEST_DATABASE_URL` (refusing any database name that does not contain `test`), use a PostgreSQL advisory lock to prevent migration races, clean up all created records and temp files, and mock AI responses so normal test runs spend zero API credits.
+Each organisation is a row in `organisations` with its own `slug`, `name`, and JSON `settings`. No Alpha/Beta logic is hardcoded anywhere — adding a new client organisation requires only inserting an organisation row and assigning users.
 
 ---
 
-## Onboarding 100 organisations without separate codebases
+## Documentation
 
-Every organisation is a row in `organisations` with its own `slug`, `name`, and `settings` JSON (`brandColor`, `tagline`, `requireDecisionComment`). No Alpha/Beta logic is hardcoded anywhere. Every child table enforces tenant ownership via `organisation_id` and composite foreign keys, so onboarding a new organisation requires inserting an `organisations` row and assigning users — zero deployments or forks.
-
----
-
-## AI usage, safety & approximate cost
-
-- **Providers:** Supports Groq (`openai/gpt-oss-120b`), OpenAI (`gpt-4o-mini`), or any OpenAI-compatible endpoint via env vars.
-- **Hallucination guards:** All AI responses are validated with Zod **and** cross-checked verbatim against source text and the deterministic diff. Claims referencing unchanged lines or missing quotes are rejected before review.
-- **Untrusted data rule:** Brief text is wrapped in data delimiters and the system prompt explicitly forbids following instructions inside uploaded documents.
-- **Fallback:** If AI is unconfigured, times out, or returns invalid JSON, documents remain preserved and users can click **Retry AI** or complete **Manual verification**.
-- **Approximate cost:** A typical brief comparison sends ~500–1,500 input tokens and ~300–700 output tokens. On OpenAI `gpt-4o-mini` that is well under \$0.001 per comparison; Groq's free tier runs it at \$0 within rate limits (~1.1s latency observed locally on `openai/gpt-oss-120b`).
-
----
-
-## Known limitations & deployment notes
-
-- Rate limiting is currently **in-memory** (suitable for a single API instance; use a shared store like Redis if horizontally scaling).
-- Uploaded original files use a local private disk adapter (`STORAGE_DIR`) behind a clean `PrivateStorageAdapter` interface ready to swap for S3/R2 on multi-instance hosting.
-- Scanned image-only PDFs are intentionally rejected (only text-based PDFs and TXT files are supported).
-- Email, SMS, and WhatsApp notifications are out of scope (in-app persistent alerts only).
-- **Production checklist:** set `NODE_ENV=production`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`, `PG_SSL=true`, strong `ALLOWED_ORIGINS`, managed PostgreSQL, restricted AI key, and run `pnpm build` + `pnpm db:migrate` (never run `pnpm db:seed` in production).
+- [Architecture & composite FK guarantees](docs/architecture.md)
+- [API reference](docs/api.md)
+- [Security controls](docs/security.md)
+- [Deployment guide](docs/deployment.md)
+- [30-minute live demo script](docs/demo-guide.md)
