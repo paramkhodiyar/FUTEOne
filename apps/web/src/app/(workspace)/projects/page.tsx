@@ -1,10 +1,11 @@
 "use client";
 
 import type { ProjectSummary } from "@futeone/contracts";
-import { ArrowRight, FolderKanban, RefreshCw } from "lucide-react";
+import { ArrowRight, FolderKanban, GitBranch, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { ProjectIcon } from "@/components/projects/project-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -125,15 +126,18 @@ export default function ProjectsPage() {
             {projects.map((project) => (
               <Card key={project.id} className="flex flex-col transition-colors hover:border-sage">
                 <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle>{project.name}</CardTitle>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <ProjectIcon slug={project.slug} size="md" />
+                      <CardTitle className="truncate">{project.name}</CardTitle>
+                    </div>
                     <Badge variant={project.latestVersionNumber > 0 ? "approved" : "neutral"}>
                       {project.latestVersionNumber > 0
                         ? `v${project.latestVersionNumber}`
                         : "No uploads"}
                     </Badge>
                   </div>
-                  <CardDescription>
+                  <CardDescription className="pt-1">
                     {project.description ?? "Project brief revision tracking."}
                   </CardDescription>
                 </CardHeader>
@@ -141,16 +145,24 @@ export default function ProjectsPage() {
                   {project.versionCount} {project.versionCount === 1 ? "version" : "versions"}{" "}
                   stored
                 </CardContent>
-                <CardFooter className="border-t border-border pt-3">
+                <CardFooter className="flex-wrap gap-2 border-t border-border pt-3">
                   <span className="text-xs text-text-secondary">
                     Updated {new Date(project.updatedAt).toLocaleDateString()}
                   </span>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/projects/${project.id}`}>
-                      Open
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button asChild size="sm" variant="ghost" className="h-8 px-2 text-xs">
+                      <Link href={`/versions?projectId=${project.id}`}>
+                        <GitBranch className="h-3.5 w-3.5 text-sage-strong" aria-hidden="true" />
+                        Graph
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="h-8">
+                      <Link href={`/projects/${project.id}`}>
+                        Open
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
                 </CardFooter>
               </Card>
             ))}

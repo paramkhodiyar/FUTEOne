@@ -1,22 +1,22 @@
 "use client";
 
-import type { ChangeListItem, ProjectSummary } from "@futeone/contracts";
+import type { ChangeListItem } from "@futeone/contracts";
 import { CheckSquare, FileDiff, History, RefreshCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
 import { DetectedChangeCard } from "@/components/comparison/detected-change-card";
 import { PageHeader } from "@/components/layout/page-header";
+import { ProjectPicker } from "@/components/projects/project-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { SuccessDialog } from "@/components/ui/success-dialog";
 import { useAuth } from "@/features/auth/auth-provider";
-import { apiRequest, apiRequestWithMeta } from "@/lib/api-client";
+import { apiRequestWithMeta } from "@/lib/api-client";
 
 const PAGE_SIZE = 6;
 
@@ -24,8 +24,8 @@ export default function ApprovalsPage() {
   const { can } = useAuth();
   const [changes, setChanges] = useState<ChangeListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [selectedProjectName, setSelectedProjectName] = useState<string>("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -69,13 +69,9 @@ export default function ApprovalsPage() {
         qs.set("q", debouncedSearch);
       }
 
-      const [pendingResult, projectList] = await Promise.all([
-        apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`),
-        apiRequest<ProjectSummary[]>("/projects?limit=100"),
-      ]);
+      const pendingResult = await apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`);
       setChanges(pendingResult.data);
       setTotalCount(pendingResult.totalCount ?? pendingResult.data.length);
-      setProjects(projectList);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load pending approvals.");
     } finally {
@@ -124,22 +120,17 @@ export default function ApprovalsPage() {
               ariaLabel="Search pending approvals"
               className="w-full sm:w-56"
             />
-            <Select
-              aria-label="Filter by project"
+            <ProjectPicker
               value={selectedProjectId}
-              onChange={(event) => {
-                setSelectedProjectId(event.target.value);
+              selectedLabel={selectedProjectName}
+              onChange={(nextId, project) => {
+                setSelectedProjectId(nextId);
+                setSelectedProjectName(project?.name ?? "");
                 setPage(1);
               }}
-              className="w-44"
-            >
-              <option value="">All projects</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </Select>
+              title="Filter approvals by project"
+              description="Search or page through your organisation's projects."
+            />
             <Badge variant="pending">{totalCount} pending</Badge>
           </div>
         }

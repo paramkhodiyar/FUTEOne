@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeListItem, ProjectSummary, ReviewStatus } from "@futeone/contracts";
+import type { ChangeListItem, ReviewStatus } from "@futeone/contracts";
 import {
   ArrowRight,
   CheckCircle2,
@@ -15,17 +15,17 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { ProjectPicker } from "@/components/projects/project-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { useAuth } from "@/features/auth/auth-provider";
-import { ApiClientError, apiRequest, apiRequestWithMeta, downloadApiFile } from "@/lib/api-client";
+import { ApiClientError, apiRequestWithMeta, downloadApiFile } from "@/lib/api-client";
 
 const PAGE_SIZE = 8;
 
@@ -42,11 +42,11 @@ export default function ChangesPage() {
 
   const [changes, setChanges] = useState<ChangeListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [statusFilter, setStatusFilter] = useState<"" | ReviewStatus>(
     canReadPending ? "" : "APPROVED",
   );
   const [projectFilter, setProjectFilter] = useState("");
+  const [projectFilterName, setProjectFilterName] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -89,13 +89,9 @@ export default function ChangesPage() {
         qs.set("q", debouncedSearch);
       }
 
-      const [changeResult, projectData] = await Promise.all([
-        apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`),
-        apiRequest<ProjectSummary[]>("/projects?limit=100"),
-      ]);
+      const changeResult = await apiRequestWithMeta<ChangeListItem[]>(`/changes?${qs.toString()}`);
       setChanges(changeResult.data);
       setTotalCount(changeResult.totalCount ?? changeResult.data.length);
-      setProjects(projectData);
       setContentKey(`${statusFilter}-${projectFilter}-${debouncedSearch}-${page}`);
       hasLoadedRef.current = true;
     } catch (err) {
@@ -172,22 +168,17 @@ export default function ChangesPage() {
               <Badge variant="approved">Approved only</Badge>
             )}
 
-            <Select
-              aria-label="Filter by project"
+            <ProjectPicker
               value={projectFilter}
-              onChange={(event) => {
-                setProjectFilter(event.target.value);
+              selectedLabel={projectFilterName}
+              onChange={(nextId, project) => {
+                setProjectFilter(nextId);
+                setProjectFilterName(project?.name ?? "");
                 setPage(1);
               }}
-              className="w-44"
-            >
-              <option value="">All projects</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </Select>
+              title="Filter changes by project"
+              description="Search or page through your organisation's projects."
+            />
 
             <Button
               variant="outline"
