@@ -136,6 +136,9 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
 
     const org = await request(app).get("/api/v1/organisation");
     expect(org.status).toBe(401);
+
+    const demos = await request(app).get("/api/v1/auth/demo-accounts");
+    expect(demos.status).toBe(404);
   });
 
   it("returns identical generic 401 errors for unknown email and wrong password", async () => {

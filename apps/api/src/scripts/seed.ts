@@ -1,20 +1,12 @@
-import type { UserRole } from "@futeone/contracts";
 import { getEnv } from "../config/env.js";
 import { closeDatabasePool, getDatabasePool } from "../infrastructure/database/pool.js";
+import { DEMO_ACCOUNTS } from "../modules/auth/demo-accounts.js";
 import { hashPassword } from "../modules/auth/password.js";
 
 interface SeedOrg {
   name: string;
   slug: string;
   settings: Record<string, unknown>;
-}
-
-interface SeedUser {
-  orgSlug: string;
-  email: string;
-  displayName: string;
-  role: UserRole;
-  passwordEnvKey: string;
 }
 
 interface SeedProject {
@@ -60,43 +52,11 @@ const SEED_PROJECTS: readonly SeedProject[] = [
   },
 ];
 
-// Synthetic assessment demo accounts required by fute-assignment-brief.md.
-const SEED_USERS: readonly SeedUser[] = [
-  {
-    orgSlug: "alpha",
-    email: "alpha-designer@alpha.example",
-    displayName: "Alpha Designer",
-    role: "DESIGNER",
-    passwordEnvKey: "SEED_ALPHA_DESIGNER_PASSWORD",
-  },
-  {
-    orgSlug: "alpha",
-    email: "alpha-reviewer@alpha.example",
-    displayName: "Alpha Reviewer",
-    role: "REVIEWER",
-    passwordEnvKey: "SEED_ALPHA_REVIEWER_PASSWORD",
-  },
-  {
-    orgSlug: "alpha",
-    email: "alpha-marketing@alpha.example",
-    displayName: "Alpha Marketing",
-    role: "MARKETING",
-    passwordEnvKey: "SEED_ALPHA_MARKETING_PASSWORD",
-  },
-  {
-    orgSlug: "beta",
-    email: "beta-reviewer@beta.example",
-    displayName: "Beta Reviewer",
-    role: "REVIEWER",
-    passwordEnvKey: "SEED_BETA_REVIEWER_PASSWORD",
-  },
-];
-
 function getRequiredSeedPassword(envKey: string): string {
   const value = process.env[envKey];
-  if (!value || value.length < 10) {
+  if (!value || value.length < 8) {
     throw new Error(
-      `Missing or weak ${envKey}. Provide a password of at least 10 characters in your local .env before running db:seed.`,
+      `Missing or weak ${envKey}. Provide a password of at least 8 characters in your local .env before running db:seed.`,
     );
   }
   return value;
@@ -108,9 +68,8 @@ async function seed(): Promise<void> {
     throw new Error("Refusing to run demo seed script when NODE_ENV=production.");
   }
 
-  // Validate all password env vars before writing anything to Postgres.
   const preparedPasswords = new Map<string, string>();
-  for (const user of SEED_USERS) {
+  for (const user of DEMO_ACCOUNTS) {
     preparedPasswords.set(user.email, getRequiredSeedPassword(user.passwordEnvKey));
   }
 
@@ -137,7 +96,7 @@ async function seed(): Promise<void> {
       orgIdBySlug.set(org.slug, row.id);
     }
 
-    for (const user of SEED_USERS) {
+    for (const user of DEMO_ACCOUNTS) {
       const organisationId = orgIdBySlug.get(user.orgSlug);
       if (!organisationId) {
         throw new Error(`Organisation slug not found: ${user.orgSlug}`);
@@ -174,7 +133,7 @@ async function seed(): Promise<void> {
 
     await client.query("COMMIT");
     console.warn(
-      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_PROJECTS.length} projects, ${SEED_USERS.length} demo accounts.`,
+      `Seed complete: ${SEED_ORGANISATIONS.length} organisations, ${SEED_PROJECTS.length} projects, ${DEMO_ACCOUNTS.length} demo accounts.`,
     );
   } catch (err) {
     await client.query("ROLLBACK");

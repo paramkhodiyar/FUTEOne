@@ -2,6 +2,7 @@ import {
   loginRequestSchema,
   type ApiSuccessResponse,
   type AuthSessionInfo,
+  type DemoAccount,
 } from "@futeone/contracts";
 import { Router } from "express";
 import { getEnv } from "../../config/env.js";
@@ -16,8 +17,38 @@ import {
   logoutSession,
   setAuthCookies,
 } from "./auth.service.js";
+import { DEMO_ACCOUNTS } from "./demo-accounts.js";
 
 export const authRouter = Router();
+
+authRouter.get("/auth/demo-accounts", (_req, res) => {
+  const env = getEnv();
+  if (env.nodeEnv !== "development") {
+    throw new AppError(404, "NOT_FOUND", "The requested resource was not found.");
+  }
+
+  const accounts: DemoAccount[] = DEMO_ACCOUNTS.flatMap((account) => {
+    const password = process.env[account.passwordEnvKey];
+    if (!password) {
+      return [];
+    }
+    return [
+      {
+        email: account.email,
+        displayName: account.displayName,
+        orgName: account.orgName,
+        role: account.role,
+        password,
+      },
+    ];
+  });
+
+  const payload: ApiSuccessResponse<DemoAccount[]> = {
+    success: true,
+    data: accounts,
+  };
+  res.status(200).json(payload);
+});
 
 authRouter.post("/auth/login", async (req, res) => {
   const env = getEnv();

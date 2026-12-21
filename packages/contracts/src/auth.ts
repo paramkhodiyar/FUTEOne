@@ -46,5 +46,16 @@ export const loginRequestSchema = z.object({
 
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
+export const demoAccountSchema = z.object({
+  email: z.string().email(),
+  displayName: z.string(),
+  orgName: z.string(),
+  role: userRoleSchema,
+  password: z.string(),
+});
+
+export type DemoAccount = z.infer<typeof demoAccountSchema>;
+
 export const authSessionResponseSchema = createApiSuccessSchema(authSessionInfoSchema);
 export const organisationResponseSchema = createApiSuccessSchema(organisationSchema);
+export const demoAccountsResponseSchema = createApiSuccessSchema(z.array(demoAccountSchema));
