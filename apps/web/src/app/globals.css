@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Briefline Design Tokens
+ * Warm, neutral palette — non-coffee-brown themed.
+ * Semantic states always pair colour with text and/or icons.
+ */
+@theme inline {
+  --color-canvas: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #edeae3;
+  --color-border: #dedad1;
+  --color-text-primary: #343832;
+  --color-text-secondary: #5f6159;
+
+  --color-sage: #87947c;
+  --color-sage-strong: #53604a;
+  --color-sage-soft: #eaeee6;
+
+  --color-clay: #c58f72;
+  --color-clay-strong: #87553a;
+  --color-clay-soft: #f5ebe4;
+
+  --color-error: #a64b43;
+  --color-error-soft: #f6e9e7;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sage-strong);
+    outline-offset: 2px;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
