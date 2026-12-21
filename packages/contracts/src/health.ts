@@ -3,7 +3,7 @@ import { createApiSuccessSchema } from "./api.js";
 
 export const healthStatusSchema = z.object({
   status: z.enum(["ok", "degraded"]),
-  service: z.literal("briefline-api"),
+  service: z.literal("futeone-api"),
   version: z.string(),
   timestamp: z.string(),
   database: z.enum(["connected", "disconnected"]),
