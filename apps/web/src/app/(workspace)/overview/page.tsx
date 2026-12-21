@@ -1,6 +1,6 @@
 "use client";
 
-import type { HealthStatus } from "@briefline/contracts";
+import type { AiStatus, HealthStatus } from "@briefline/contracts";
 import { CheckCircle2, FolderKanban, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -17,17 +17,22 @@ import { apiRequest } from "@/lib/api-client";
 export default function OverviewPage() {
   const { session } = useAuth();
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const checkHealth = useCallback(async (showToast = false) => {
+  const checkStatus = useCallback(async (showToast = false) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<HealthStatus>("/health");
-      setHealth(data);
+      const [healthData, aiData] = await Promise.all([
+        apiRequest<HealthStatus>("/health"),
+        apiRequest<AiStatus>("/ai/status"),
+      ]);
+      setHealth(healthData);
+      setAiStatus(aiData);
       if (showToast) {
-        toast.success("API and database connection verified.");
+        toast.success("Service and AI configuration checked.");
       }
     } catch (err) {
       const message =
@@ -43,8 +48,8 @@ export default function OverviewPage() {
   }, []);
 
   useEffect(() => {
-    void checkHealth(false);
-  }, [checkHealth]);
+    void checkStatus(false);
+  }, [checkStatus]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,11 +72,11 @@ export default function OverviewPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void checkHealth(true)}
+              onClick={() => void checkStatus(true)}
               disabled={loading}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Check connection
+              Check status
             </Button>
           </>
         }
@@ -120,11 +125,24 @@ export default function OverviewPage() {
 
         <Card className="md:col-span-2 lg:col-span-1">
           <CardHeader>
-            <CardTitle>Next Phase</CardTitle>
-            <CardDescription>Reviewer approval and decision history</CardDescription>
+            <CardTitle>AI Analyzer</CardTitle>
+            <CardDescription>
+              {aiStatus?.configured
+                ? `${aiStatus.provider}:${aiStatus.model}`
+                : "Manual verification fallback ready"}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <Badge variant="pending">Phase 4 queued</Badge>
+            {loading ? (
+              <Skeleton className="h-6 w-28" />
+            ) : aiStatus?.configured ? (
+              <Badge variant="approved">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Configured ({aiStatus.provider})
+              </Badge>
+            ) : (
+              <Badge variant="pending">Manual mode active</Badge>
+            )}
           </CardContent>
         </Card>
       </section>
@@ -147,10 +165,10 @@ export default function OverviewPage() {
 
       {error ? (
         <ErrorState
-          title="API health check failed"
+          title="Health check failed"
           description={error}
           action={
-            <Button variant="secondary" size="sm" onClick={() => void checkHealth(true)}>
+            <Button variant="secondary" size="sm" onClick={() => void checkStatus(true)}>
               Retry
             </Button>
           }
