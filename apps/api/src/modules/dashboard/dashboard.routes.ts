@@ -35,7 +35,7 @@ dashboardRouter.get(
         getAuthorizedChanges({
           organisationId,
           role,
-          query: { limit: 6, offset: 0 },
+          query: { limit: 6, offset: 0, sort: "updated" },
         }),
         listNotificationsForUser(organisationId, userId, 5),
         getUnreadNotificationCount(organisationId, userId),

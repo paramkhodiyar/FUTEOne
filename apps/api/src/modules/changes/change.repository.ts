@@ -2,6 +2,7 @@ import type {
   ChangeDetail,
   ChangeKind,
   ChangeListItem,
+  ChangeSort,
   Department,
   ImpactType,
   ReviewDecisionRecord,
@@ -116,16 +117,27 @@ function mapChangeRow(row: ChangeRow): ChangeListItem {
   };
 }
 
+const CHANGE_ORDER_BY: Record<ChangeSort, string> = {
+  newest: "dc.created_at DESC, dc.id DESC",
+  oldest: "dc.created_at ASC, dc.id ASC",
+  updated: "dc.updated_at DESC, dc.created_at DESC",
+  title_asc: "lower(dc.field) ASC, dc.created_at DESC",
+  title_desc: "lower(dc.field) DESC, dc.created_at DESC",
+  project_asc: "lower(p.name) ASC, lower(dc.field) ASC",
+};
+
 export async function listChangesByTenant(params: {
   organisationId: string;
   status?: ReviewStatus;
   projectId?: string;
   department?: Department;
   q?: string;
+  sort?: ChangeSort;
   limit: number;
   offset: number;
 }): Promise<ChangeListItem[]> {
   const search = params.q?.trim() ? `%${params.q.trim()}%` : null;
+  const orderBy = CHANGE_ORDER_BY[params.sort ?? "newest"] ?? CHANGE_ORDER_BY.newest;
   const result = await getDatabasePool().query<ChangeRow>(
     `SELECT
        dc.id,
@@ -184,7 +196,7 @@ export async function listChangesByTenant(params: {
        AND ($3::uuid IS NULL OR dc.project_id = $3)
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
        AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
-     ORDER BY dc.updated_at DESC, dc.created_at DESC
+     ORDER BY ${orderBy}
      LIMIT $6 OFFSET $7`,
     [
       params.organisationId,

@@ -10,11 +10,22 @@ export const changeIdParamSchema = z.object({
 export const reviewDecisionTypeSchema = z.enum(["APPROVED", "REJECTED"]);
 export type ReviewDecisionType = z.infer<typeof reviewDecisionTypeSchema>;
 
+export const changeSortSchema = z.enum([
+  "newest",
+  "oldest",
+  "updated",
+  "title_asc",
+  "title_desc",
+  "project_asc",
+]);
+export type ChangeSort = z.infer<typeof changeSortSchema>;
+
 export const listChangesQuerySchema = z.object({
   status: reviewStatusSchema.optional(),
   projectId: z.string().uuid("Invalid project ID.").optional(),
   department: departmentSchema.optional(),
   q: z.string().trim().max(120).optional(),
+  sort: changeSortSchema.default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
 });

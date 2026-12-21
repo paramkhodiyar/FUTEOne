@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeListItem } from "@futeone/contracts";
+import type { ChangeListItem, ChangeSort } from "@futeone/contracts";
 import { CheckSquare, FileDiff, History, RefreshCw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
 import { SuccessDialog } from "@/components/ui/success-dialog";
@@ -26,6 +27,7 @@ export default function ApprovalsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [selectedProjectName, setSelectedProjectName] = useState<string>("");
+  const [sortBy, setSortBy] = useState<ChangeSort>("newest");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -59,6 +61,7 @@ export default function ApprovalsPage() {
     try {
       const qs = new URLSearchParams({
         status: "PENDING",
+        sort: sortBy,
         limit: String(PAGE_SIZE),
         offset: String((page - 1) * PAGE_SIZE),
       });
@@ -77,7 +80,7 @@ export default function ApprovalsPage() {
     } finally {
       setLoading(false);
     }
-  }, [canApprove, selectedProjectId, debouncedSearch, page]);
+  }, [canApprove, selectedProjectId, sortBy, debouncedSearch, page]);
 
   useEffect(() => {
     void loadQueue();
@@ -131,6 +134,22 @@ export default function ApprovalsPage() {
               title="Filter approvals by project"
               description="Search or page through your organisation's projects."
             />
+            <Select
+              aria-label="Sort pending approvals"
+              value={sortBy}
+              onChange={(event) => {
+                setSortBy(event.target.value as ChangeSort);
+                setPage(1);
+              }}
+              className="w-44"
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="updated">Recently updated</option>
+              <option value="title_asc">Name (A → Z)</option>
+              <option value="title_desc">Name (Z → A)</option>
+              <option value="project_asc">Project (A → Z)</option>
+            </Select>
             <Badge variant="pending">{totalCount} pending</Badge>
           </div>
         }
