@@ -1,0 +1,368 @@
+import type {
+  ChangeDetail,
+  ChangeKind,
+  ChangeListItem,
+  Department,
+  ImpactType,
+  ReviewDecisionRecord,
+  ReviewDecisionType,
+  ReviewStatus,
+} from "@futeone/contracts";
+import { getDatabasePool } from "../../infrastructure/database/pool.js";
+import { recordAuditEvent } from "../audit/audit.repository.js";
+
+interface ChangeRow {
+  id: string;
+  comparison_id: string;
+  project_id: string;
+  project_name: string;
+  old_version_number: number;
+  new_version_number: number;
+  old_file_name?: string;
+  new_file_name?: string;
+  field: string;
+  change_kind: ChangeKind;
+  old_value: string | null;
+  new_value: string | null;
+  evidence_old: string;
+  evidence_new: string;
+  evidence_verified: boolean;
+  affected_departments: Department[];
+  suggested_action: string;
+  impact_type: ImpactType;
+  review_status: ReviewStatus;
+  created_at: Date;
+  updated_at: Date;
+  decision_id: string | null;
+  decision_reviewer_id: string | null;
+  decision_reviewer_name: string | null;
+  decision_reviewer_email: string | null;
+  decision_type: ReviewDecisionType | null;
+  decision_comment: string | null;
+  decision_created_at: Date | null;
+}
+
+interface DecisionRow {
+  id: string;
+  change_id: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  reviewer_email: string;
+  decision: ReviewDecisionType;
+  comment: string | null;
+  created_at: Date;
+}
+
+function mapDecisionRow(row: DecisionRow): ReviewDecisionRecord {
+  return {
+    id: row.id,
+    changeId: row.change_id,
+    reviewerId: row.reviewer_id,
+    reviewerName: row.reviewer_name,
+    reviewerEmail: row.reviewer_email,
+    decision: row.decision,
+    comment: row.comment,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+function mapChangeRow(row: ChangeRow): ChangeListItem {
+  const latestDecision: ReviewDecisionRecord | null =
+    row.decision_id &&
+    row.decision_reviewer_id &&
+    row.decision_reviewer_name &&
+    row.decision_reviewer_email &&
+    row.decision_type &&
+    row.decision_created_at
+      ? {
+          id: row.decision_id,
+          changeId: row.id,
+          reviewerId: row.decision_reviewer_id,
+          reviewerName: row.decision_reviewer_name,
+          reviewerEmail: row.decision_reviewer_email,
+          decision: row.decision_type,
+          comment: row.decision_comment,
+          createdAt: row.decision_created_at.toISOString(),
+        }
+      : null;
+
+  return {
+    id: row.id,
+    comparisonId: row.comparison_id,
+    projectId: row.project_id,
+    projectName: row.project_name,
+    oldVersionNumber: row.old_version_number,
+    newVersionNumber: row.new_version_number,
+    field: row.field,
+    changeKind: row.change_kind,
+    oldValue: row.old_value,
+    newValue: row.new_value,
+    evidence: {
+      old: row.evidence_old,
+      new: row.evidence_new,
+    },
+    evidenceVerified: row.evidence_verified,
+    affectedDepartments: row.affected_departments,
+    suggestedAction: row.suggested_action,
+    impactType: row.impact_type,
+    reviewStatus: row.review_status,
+    latestDecision,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+export async function listChangesByTenant(params: {
+  organisationId: string;
+  status?: ReviewStatus;
+  projectId?: string;
+  department?: Department;
+  limit: number;
+  offset: number;
+}): Promise<ChangeListItem[]> {
+  const result = await getDatabasePool().query<ChangeRow>(
+    `SELECT
+       dc.id,
+       dc.comparison_id,
+       dc.project_id,
+       p.name AS project_name,
+       ov.version_number AS old_version_number,
+       nv.version_number AS new_version_number,
+       dc.field,
+       dc.change_kind,
+       dc.old_value,
+       dc.new_value,
+       dc.evidence_old,
+       dc.evidence_new,
+       dc.evidence_verified,
+       dc.affected_departments,
+       dc.suggested_action,
+       dc.impact_type,
+       dc.review_status,
+       dc.created_at,
+       dc.updated_at,
+       ld.id AS decision_id,
+       ld.reviewer_id AS decision_reviewer_id,
+       ld.reviewer_name AS decision_reviewer_name,
+       ld.reviewer_email AS decision_reviewer_email,
+       ld.decision AS decision_type,
+       ld.comment AS decision_comment,
+       ld.created_at AS decision_created_at
+     FROM detected_changes dc
+     INNER JOIN projects p
+       ON p.id = dc.project_id AND p.organisation_id = dc.organisation_id
+     INNER JOIN comparisons c
+       ON c.id = dc.comparison_id AND c.organisation_id = dc.organisation_id
+     INNER JOIN document_versions ov
+       ON ov.id = c.old_version_id AND ov.organisation_id = c.organisation_id
+     INNER JOIN document_versions nv
+       ON nv.id = c.new_version_id AND nv.organisation_id = c.organisation_id
+     LEFT JOIN LATERAL (
+       SELECT
+         rd.id,
+         rd.reviewer_id,
+         u.display_name AS reviewer_name,
+         u.email AS reviewer_email,
+         rd.decision,
+         rd.comment,
+         rd.created_at
+       FROM review_decisions rd
+       INNER JOIN users u
+         ON u.id = rd.reviewer_id AND u.organisation_id = rd.organisation_id
+       WHERE rd.organisation_id = dc.organisation_id AND rd.change_id = dc.id
+       ORDER BY rd.created_at DESC
+       LIMIT 1
+     ) ld ON TRUE
+     WHERE dc.organisation_id = $1
+       AND ($2::text IS NULL OR dc.review_status = $2)
+       AND ($3::uuid IS NULL OR dc.project_id = $3)
+       AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
+     ORDER BY dc.updated_at DESC, dc.created_at DESC
+     LIMIT $5 OFFSET $6`,
+    [
+      params.organisationId,
+      params.status ?? null,
+      params.projectId ?? null,
+      params.department ?? null,
+      params.limit,
+      params.offset,
+    ],
+  );
+
+  return result.rows.map(mapChangeRow);
+}
+
+export async function findChangeDetailByTenant(params: {
+  organisationId: string;
+  changeId: string;
+  approvedOnly: boolean;
+  department?: Department;
+}): Promise<ChangeDetail | null> {
+  const pool = getDatabasePool();
+  const result = await pool.query<ChangeRow>(
+    `SELECT
+       dc.id,
+       dc.comparison_id,
+       dc.project_id,
+       p.name AS project_name,
+       ov.version_number AS old_version_number,
+       ov.file_name AS old_file_name,
+       nv.version_number AS new_version_number,
+       nv.file_name AS new_file_name,
+       dc.field,
+       dc.change_kind,
+       dc.old_value,
+       dc.new_value,
+       dc.evidence_old,
+       dc.evidence_new,
+       dc.evidence_verified,
+       dc.affected_departments,
+       dc.suggested_action,
+       dc.impact_type,
+       dc.review_status,
+       dc.created_at,
+       dc.updated_at,
+       NULL::uuid AS decision_id,
+       NULL::uuid AS decision_reviewer_id,
+       NULL::text AS decision_reviewer_name,
+       NULL::text AS decision_reviewer_email,
+       NULL::text AS decision_type,
+       NULL::text AS decision_comment,
+       NULL::timestamptz AS decision_created_at
+     FROM detected_changes dc
+     INNER JOIN projects p
+       ON p.id = dc.project_id AND p.organisation_id = dc.organisation_id
+     INNER JOIN comparisons c
+       ON c.id = dc.comparison_id AND c.organisation_id = dc.organisation_id
+     INNER JOIN document_versions ov
+       ON ov.id = c.old_version_id AND ov.organisation_id = c.organisation_id
+     INNER JOIN document_versions nv
+       ON nv.id = c.new_version_id AND nv.organisation_id = c.organisation_id
+     WHERE dc.organisation_id = $1
+       AND dc.id = $2
+       AND ($3::boolean = FALSE OR dc.review_status = 'APPROVED')
+       AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
+     LIMIT 1`,
+    [params.organisationId, params.changeId, params.approvedOnly, params.department ?? null],
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const decisionsResult = await pool.query<DecisionRow>(
+    `SELECT
+       rd.id,
+       rd.change_id,
+       rd.reviewer_id,
+       u.display_name AS reviewer_name,
+       u.email AS reviewer_email,
+       rd.decision,
+       rd.comment,
+       rd.created_at
+     FROM review_decisions rd
+     INNER JOIN users u
+       ON u.id = rd.reviewer_id AND u.organisation_id = rd.organisation_id
+     WHERE rd.organisation_id = $1 AND rd.change_id = $2
+     ORDER BY rd.created_at DESC`,
+    [params.organisationId, params.changeId],
+  );
+
+  const decisions = decisionsResult.rows.map(mapDecisionRow);
+  return {
+    ...mapChangeRow(row),
+    latestDecision: decisions[0] ?? null,
+    oldFileName: row.old_file_name ?? "",
+    newFileName: row.new_file_name ?? "",
+    decisions,
+  };
+}
+
+export type AtomicDecisionResult =
+  | { status: "ok"; changeId: string }
+  | { status: "not_found" }
+  | { status: "conflict"; currentStatus: ReviewStatus };
+
+export async function decideChangeAtomically(params: {
+  organisationId: string;
+  changeId: string;
+  reviewerId: string;
+  decision: ReviewDecisionType;
+  comment: string | null;
+}): Promise<AtomicDecisionResult> {
+  const client = await getDatabasePool().connect();
+  try {
+    await client.query("BEGIN");
+
+    const updated = await client.query<{
+      id: string;
+      project_id: string;
+      field: string;
+      affected_departments: Department[];
+    }>(
+      `UPDATE detected_changes
+       SET review_status = $3,
+           updated_at = NOW()
+       WHERE organisation_id = $1
+         AND id = $2
+         AND review_status = 'PENDING'
+       RETURNING id, project_id, field, affected_departments`,
+      [params.organisationId, params.changeId, params.decision],
+    );
+
+    const changed = updated.rows[0];
+    if (!changed) {
+      const existing = await client.query<{ review_status: ReviewStatus }>(
+        `SELECT review_status
+         FROM detected_changes
+         WHERE organisation_id = $1 AND id = $2
+         LIMIT 1`,
+        [params.organisationId, params.changeId],
+      );
+      await client.query("ROLLBACK");
+      const row = existing.rows[0];
+      if (!row) {
+        return { status: "not_found" };
+      }
+      return { status: "conflict", currentStatus: row.review_status };
+    }
+
+    const decisionInsert = await client.query<{ id: string }>(
+      `INSERT INTO review_decisions (
+         organisation_id,
+         change_id,
+         reviewer_id,
+         decision,
+         comment
+       )
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [params.organisationId, params.changeId, params.reviewerId, params.decision, params.comment],
+    );
+
+    await recordAuditEvent(client, {
+      organisationId: params.organisationId,
+      actorId: params.reviewerId,
+      eventType: params.decision === "APPROVED" ? "CHANGE_APPROVED" : "CHANGE_REJECTED",
+      targetType: "detected_change",
+      targetReference: params.changeId,
+      metadata: {
+        decisionId: decisionInsert.rows[0]!.id,
+        projectId: changed.project_id,
+        field: changed.field,
+        decision: params.decision,
+        affectedDepartments: changed.affected_departments,
+        hasComment: Boolean(params.comment),
+      },
+    });
+
+    await client.query("COMMIT");
+    return { status: "ok", changeId: params.changeId };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

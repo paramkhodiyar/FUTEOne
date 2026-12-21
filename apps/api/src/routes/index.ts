@@ -1,15 +1,13 @@
 import { Router } from "express";
+import { auditRouter } from "../modules/audit/audit.routes.js";
 import { authRouter } from "../modules/auth/auth.routes.js";
+import { changeRouter } from "../modules/changes/change.routes.js";
 import { comparisonRouter } from "../modules/comparisons/comparison.routes.js";
 import { documentRouter } from "../modules/documents/document.routes.js";
 import { organisationRouter } from "../modules/organisations/organisation.routes.js";
 import { projectRouter } from "../modules/projects/project.routes.js";
 import { healthRouter } from "./health.routes.js";
 
-/**
- * Central `/api/v1` route registry.
- * Feature modules register routes here as phases are implemented.
- */
 export function createApiRouter(): Router {
   const router = Router();
   router.use(healthRouter);
@@ -18,5 +16,7 @@ export function createApiRouter(): Router {
   router.use(projectRouter);
   router.use(documentRouter);
   router.use(comparisonRouter);
+  router.use(changeRouter);
+  router.use(auditRouter);
   return router;
 }

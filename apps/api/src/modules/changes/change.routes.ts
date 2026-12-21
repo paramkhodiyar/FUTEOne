@@ -1,0 +1,111 @@
+import {
+  changeIdParamSchema,
+  listChangesQuerySchema,
+  reviewDecisionRequestSchema,
+  type ApiSuccessResponse,
+  type ChangeDetail,
+  type ChangeListItem,
+} from "@futeone/contracts";
+import { Router } from "express";
+import { authenticate } from "../../middleware/authenticate.js";
+import { requirePermission } from "../../middleware/authorize.js";
+import { requireCsrf } from "../../middleware/csrf.js";
+import {
+  getAuthorizedChangeDetail,
+  getAuthorizedChanges,
+  submitChangeDecision,
+} from "./change.service.js";
+
+export const changeRouter = Router();
+
+changeRouter.get(
+  "/changes",
+  authenticate,
+  requirePermission("change:read_approved"),
+  async (req, res) => {
+    const query = listChangesQuerySchema.parse(req.query);
+    const changes = await getAuthorizedChanges({
+      organisationId: req.tenant!.organisationId,
+      role: req.auth!.role,
+      query,
+    });
+
+    const payload: ApiSuccessResponse<ChangeListItem[]> = {
+      success: true,
+      data: changes,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.get(
+  "/changes/:changeId",
+  authenticate,
+  requirePermission("change:read_approved"),
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const detail = await getAuthorizedChangeDetail({
+      organisationId: req.tenant!.organisationId,
+      role: req.auth!.role,
+      changeId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: detail,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.post(
+  "/changes/:changeId/approve",
+  authenticate,
+  requireCsrf,
+  requirePermission("change:approve"),
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const body = reviewDecisionRequestSchema.parse(req.body ?? {});
+    const updated = await submitChangeDecision({
+      organisationId: req.tenant!.organisationId,
+      changeId,
+      reviewerId: req.auth!.userId,
+      reviewerRole: req.auth!.role,
+      decision: "APPROVED",
+      comment: body.comment,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: updated,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.post(
+  "/changes/:changeId/reject",
+  authenticate,
+  requireCsrf,
+  requirePermission("change:reject"),
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const body = reviewDecisionRequestSchema.parse(req.body ?? {});
+    const updated = await submitChangeDecision({
+      organisationId: req.tenant!.organisationId,
+      changeId,
+      reviewerId: req.auth!.userId,
+      reviewerRole: req.auth!.role,
+      decision: "REJECTED",
+      comment: body.comment,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: updated,
+    };
+    res.status(200).json(payload);
+  },
+);
