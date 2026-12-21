@@ -1,0 +1,31 @@
+{
+  "name": "briefline-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Briefline (Project Change Desk) — Multi-tenant AI-assisted document change management",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @briefline/api --filter @briefline/web dev",
+    "dev:api": "pnpm --filter @briefline/api dev",
+    "dev:web": "pnpm --filter @briefline/web dev",
+    "build": "pnpm --filter @briefline/contracts build && pnpm --filter @briefline/api build && pnpm --filter @briefline/web build",
+    "typecheck": "pnpm --filter @briefline/contracts build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,css}\"",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @briefline/api db:migrate",
+    "db:status": "pnpm --filter @briefline/api db:status"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.40.0"
+  }
+}
