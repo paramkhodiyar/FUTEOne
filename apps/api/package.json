@@ -21,14 +21,17 @@
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
+    "multer": "^2.5.0",
     "pg": "^8.16.0",
     "pino": "^9.10.0",
+    "unpdf": "^3.1.0",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.15.0",
     "@types/pg": "^8.15.0",
     "@types/supertest": "^6.0.3",
