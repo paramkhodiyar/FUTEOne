@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { authRouter } from "../modules/auth/auth.routes.js";
+import { documentRouter } from "../modules/documents/document.routes.js";
 import { organisationRouter } from "../modules/organisations/organisation.routes.js";
+import { projectRouter } from "../modules/projects/project.routes.js";
 import { healthRouter } from "./health.routes.js";
 
 /**
@@ -12,5 +14,7 @@ export function createApiRouter(): Router {
   router.use(healthRouter);
   router.use(authRouter);
   router.use(organisationRouter);
+  router.use(projectRouter);
+  router.use(documentRouter);
   return router;
 }
