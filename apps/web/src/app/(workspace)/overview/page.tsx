@@ -104,7 +104,9 @@ export default function OverviewPage() {
         <Card>
           <CardHeader>
             <CardTitle>API &amp; Database</CardTitle>
-            <CardDescription>Express `/api/v1` + PostgreSQL</CardDescription>
+            <CardDescription>
+              Express <code className="font-mono text-xs">/api/v1</code> + PostgreSQL
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (
