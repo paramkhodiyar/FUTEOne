@@ -1,14 +1,16 @@
 "use client";
 
+import type { UnreadCount } from "@futeone/contracts";
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-provider";
+import { apiRequest } from "@/lib/api-client";
 
 const ROLE_LABELS: Record<string, string> = {
   DESIGNER: "Designer",
@@ -17,16 +19,43 @@ const ROLE_LABELS: Record<string, string> = {
   SALES: "Sales",
 };
 
+export const ALERTS_UPDATED_EVENT = "futeone:alerts-updated";
+
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { session, loading, logout } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadUnreadCount = useCallback(async () => {
+    if (!session) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const data = await apiRequest<UnreadCount>("/notifications/unread-count");
+      setUnreadCount(data.count);
+    } catch {
+      setUnreadCount(0);
+    }
+  }, [session]);
 
   useEffect(() => {
     if (!loading && !session) {
       router.replace("/login");
     }
   }, [loading, session, router]);
+
+  useEffect(() => {
+    void loadUnreadCount();
+  }, [loadUnreadCount, pathname]);
+
+  useEffect(() => {
+    const handler = () => void loadUnreadCount();
+    window.addEventListener(ALERTS_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(ALERTS_UPDATED_EVENT, handler);
+  }, [loadUnreadCount]);
 
   async function handleLogout() {
     setSigningOut(true);
@@ -59,6 +88,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     <AppShell
       orgName={session.organisation.name}
       contextLabel="Change Management"
+      unreadCount={unreadCount}
       topbarRightSlot={
         <>
           <Badge variant="neutral" className="hidden sm:inline-flex">
@@ -77,7 +107,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         </>
       }
       sidebarFooterSlot={
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-0.5 pb-10">
           <p className="truncate text-xs font-medium text-text-primary">
             {session.user.displayName}
           </p>
