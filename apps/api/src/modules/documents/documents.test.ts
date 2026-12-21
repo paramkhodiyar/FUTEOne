@@ -325,4 +325,37 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
       });
     expect(fakePdf.status).toBe(400);
   });
+
+  it("downloads original files securely for same-org users and blocks cross-tenant access", async () => {
+    const designer = await loginAs(emails.alphaDesigner);
+    const beta = await loginAs(emails.betaReviewer);
+
+    const listRes = await request(app)
+      .get(`/api/v1/projects/${alphaProjectId}/versions`)
+      .set("Cookie", designer.sessionCookie);
+    expect(listRes.status).toBe(200);
+    const v1 = (listRes.body.data as Array<{ id: string; versionNumber: number }>).find(
+      (v) => v.versionNumber === 1,
+    );
+    expect(v1).toBeTruthy();
+
+    const downloadRes = await request(app)
+      .get(`/api/v1/projects/${alphaProjectId}/versions/${v1!.id}/download`)
+      .set("Cookie", designer.sessionCookie);
+    expect(downloadRes.status).toBe(200);
+    expect(downloadRes.headers["x-content-type-options"]).toBe("nosniff");
+    expect(downloadRes.headers["content-disposition"]).toContain("attachment;");
+    expect(downloadRes.headers["content-disposition"]).toContain("alpha-cedar-heights-v1.txt");
+    expect(downloadRes.text).toContain("Entrance facade: limestone.");
+
+    const crossDownload = await request(app)
+      .get(`/api/v1/projects/${alphaProjectId}/versions/${v1!.id}/download`)
+      .set("Cookie", beta.sessionCookie);
+    expect(crossDownload.status).toBe(404);
+
+    const missingDownload = await request(app)
+      .get(`/api/v1/projects/${alphaProjectId}/versions/${randomUUID()}/download`)
+      .set("Cookie", designer.sessionCookie);
+    expect(missingDownload.status).toBe(404);
+  });
 });
