@@ -1,7 +1,8 @@
 "use client";
 
 import type { HealthStatus } from "@briefline/contracts";
-import { CheckCircle2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, FolderKanban, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -56,15 +57,23 @@ export default function OverviewPage() {
             : "Your Briefline workspace."
         }
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void checkHealth(true)}
-            disabled={loading}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Check connection
-          </Button>
+          <>
+            <Button asChild size="sm">
+              <Link href="/projects">
+                <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+                Open projects
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void checkHealth(true)}
+              disabled={loading}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Check connection
+            </Button>
+          </>
         }
       />
 
@@ -112,10 +121,10 @@ export default function OverviewPage() {
         <Card className="md:col-span-2 lg:col-span-1">
           <CardHeader>
             <CardTitle>Next Phase</CardTitle>
-            <CardDescription>Projects, uploads, and version history</CardDescription>
+            <CardDescription>AI comparison and evidence highlighting</CardDescription>
           </CardHeader>
           <CardContent>
-            <Badge variant="pending">Phase 2 queued</Badge>
+            <Badge variant="pending">Phase 3 queued</Badge>
           </CardContent>
         </Card>
       </section>
