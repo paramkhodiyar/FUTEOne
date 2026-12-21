@@ -6,6 +6,7 @@ import { findProjectByTenant } from "../projects/project.repository.js";
 import { validateAndExtractDocument } from "./document-parser.js";
 import {
   findVersionById,
+  findVersionForDownload,
   insertNextDocumentVersion,
   listVersionsByProject,
 } from "./document.repository.js";
@@ -31,6 +32,36 @@ export async function getProjectVersionDetail(
     throw new AppError(404, "NOT_FOUND", "Document version not found.");
   }
   return version;
+}
+
+export async function downloadProjectVersion(
+  organisationId: string,
+  projectId: string,
+  versionId: string,
+): Promise<{
+  fileName: string;
+  mimeType: "text/plain" | "application/pdf";
+  content: Buffer;
+}> {
+  const version = await findVersionForDownload(organisationId, projectId, versionId);
+  if (!version) {
+    throw new AppError(404, "NOT_FOUND", "Document version not found.");
+  }
+
+  try {
+    const content = await privateStorage.read(version.storageKey);
+    return {
+      fileName: version.fileName,
+      mimeType: version.mimeType,
+      content,
+    };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      throw new AppError(404, "NOT_FOUND", "Original file is no longer available in storage.");
+    }
+    throw error;
+  }
 }
 
 export async function uploadDocumentVersion(params: {

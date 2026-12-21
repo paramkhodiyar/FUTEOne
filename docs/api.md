@@ -23,6 +23,7 @@ State-changing authenticated endpoints require the `x-csrf-token` header matchin
 | `GET` | `/projects/:projectId` | `project:read` | Single project detail |
 | `GET` | `/projects/:projectId/versions` | `project:read` | Immutable version history |
 | `GET` | `/projects/:projectId/versions/:versionId` | `project:read` | Extracted text & metadata for a version |
+| `GET` | `/projects/:projectId/versions/:versionId/download` | `project:read` | Download original `.txt`/`.pdf` file (`attachment`, `nosniff`) |
 | `POST` | `/projects/:projectId/versions` | `document:upload` + CSRF | Multipart TXT/PDF upload (creates next version) |
 | `GET` | `/ai/status` | Session | Safe AI provider status & manual fallback flag |
 | `POST` | `/comparisons` | `comparison:create` + CSRF | Idempotent deterministic diff + AI comparison |

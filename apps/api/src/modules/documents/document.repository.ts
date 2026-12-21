@@ -109,6 +109,50 @@ export async function findVersionById(
   return row ? mapDetail(row) : null;
 }
 
+export interface VersionDownloadRecord {
+  id: string;
+  versionNumber: number;
+  fileName: string;
+  mimeType: "text/plain" | "application/pdf";
+  sizeBytes: number;
+  storageKey: string;
+}
+
+export async function findVersionForDownload(
+  organisationId: string,
+  projectId: string,
+  versionId: string,
+): Promise<VersionDownloadRecord | null> {
+  const result = await getDatabasePool().query<{
+    id: string;
+    version_number: number;
+    file_name: string;
+    mime_type: "text/plain" | "application/pdf";
+    size_bytes: number;
+    storage_key: string;
+  }>(
+    `SELECT id, version_number, file_name, mime_type, size_bytes, storage_key
+     FROM document_versions
+     WHERE organisation_id = $1
+       AND project_id = $2
+       AND id = $3
+     LIMIT 1`,
+    [organisationId, projectId, versionId],
+  );
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    id: row.id,
+    versionNumber: row.version_number,
+    fileName: row.file_name,
+    mimeType: row.mime_type,
+    sizeBytes: row.size_bytes,
+    storageKey: row.storage_key,
+  };
+}
+
 /**
  * Inserts a new immutable document version inside a transaction.
  * Locks the parent project row so concurrent uploads receive sequential version numbers.

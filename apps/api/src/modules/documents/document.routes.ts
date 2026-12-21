@@ -15,6 +15,7 @@ import { requireCsrf } from "../../middleware/csrf.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { uploadRateLimiter } from "../../middleware/rate-limit.js";
 import {
+  downloadProjectVersion,
   getProjectVersionDetail,
   getProjectVersions,
   uploadDocumentVersion,
@@ -80,6 +81,25 @@ documentRouter.get(
       data: version,
     };
     res.status(200).json(payload);
+  },
+);
+
+documentRouter.get(
+  "/projects/:projectId/versions/:versionId/download",
+  authenticate,
+  requirePermission("project:read"),
+  async (req, res) => {
+    const { projectId, versionId } = versionIdParamSchema.parse(req.params);
+    const file = await downloadProjectVersion(req.tenant!.organisationId, projectId, versionId);
+    const safeName = file.fileName.replace(/["\\\r\n]/g, "_");
+    const contentType =
+      file.mimeType === "application/pdf" ? "application/pdf" : "text/plain; charset=utf-8";
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).send(file.content);
   },
 );
 
