@@ -1,7 +1,8 @@
 "use client";
 
-import { FileUp, Upload } from "lucide-react";
+import { FileText, FileUp, Loader2, Upload, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./version-preview-pane";
@@ -59,15 +60,20 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
     selectFile(event.dataTransfer.files?.[0] ?? null);
   }
 
+  function clearFile() {
+    setSelectedFile(null);
+    setClientError(null);
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+  }
+
   async function handleSubmit() {
     if (!selectedFile || uploading) {
       return;
     }
     await onUpload(selectedFile);
-    setSelectedFile(null);
-    if (inputRef.current) {
-      inputRef.current.value = "";
-    }
+    clearFile();
   }
 
   return (
@@ -80,25 +86,47 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          "flex flex-col items-center justify-center rounded-lg border border-dashed px-5 py-8 text-center transition-colors",
+          "flex flex-col items-center justify-center rounded-lg border border-dashed px-5 py-8 text-center transition-all duration-200",
           isDragging
-            ? "border-sage-strong bg-sage-soft/60"
-            : "border-border bg-canvas hover:bg-surface-subtle/60",
+            ? "scale-[1.01] border-sage-strong bg-sage-soft/70"
+            : selectedFile
+              ? "border-sage bg-sage-soft/25"
+              : "border-border bg-canvas hover:border-sage/70 hover:bg-surface-subtle/50",
         )}
       >
-        <div className="mb-3 rounded-md bg-surface p-2.5 text-text-secondary">
-          <FileUp className="h-5 w-5" aria-hidden="true" />
+        <div
+          className={cn(
+            "mb-3 flex h-11 w-11 items-center justify-center rounded-full transition-colors",
+            selectedFile ? "bg-sage-soft text-sage-strong" : "bg-surface text-text-secondary",
+          )}
+        >
+          {uploading ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          ) : selectedFile ? (
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <FileUp className="h-5 w-5" aria-hidden="true" />
+          )}
         </div>
-        <p className="text-sm font-medium text-text-primary">
-          {selectedFile
-            ? selectedFile.name
-            : `Drop revised brief here to create v${latestVersionNumber + 1}`}
+
+        <p className="text-sm font-semibold text-text-primary">
+          {uploading
+            ? `Uploading ${selectedFile?.name ?? "brief"} as v${latestVersionNumber + 1}…`
+            : selectedFile
+              ? selectedFile.name
+              : `Drop a revised brief to create v${latestVersionNumber + 1}`}
         </p>
+
         <p className="mt-1 text-xs text-text-secondary">
           {selectedFile
-            ? `${formatBytes(selectedFile.size)} · Ready to upload without overwriting v${latestVersionNumber || 0}.`
-            : "Accepts .txt or text-based .pdf up to 5 MB."}
+            ? `${formatBytes(selectedFile.size)} · Previous versions remain immutable and preserved.`
+            : "Drag & drop or browse a brief file (up to 5 MB)."}
         </p>
+
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <Badge variant="neutral">.TXT</Badge>
+          <Badge variant="neutral">.PDF (text-based)</Badge>
+        </div>
 
         <input
           ref={inputRef}
@@ -118,18 +146,35 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
           >
-            {selectedFile ? "Choose another file" : "Browse files"}
+            {selectedFile ? "Change file" : "Browse files"}
           </Button>
+
           {selectedFile ? (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void handleSubmit()}
-              disabled={uploading}
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              {uploading ? "Uploading..." : `Upload v${latestVersionNumber + 1}`}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFile}
+                disabled={uploading}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                Remove
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void handleSubmit()}
+                disabled={uploading}
+              >
+                {uploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {uploading ? "Uploading…" : `Upload v${latestVersionNumber + 1}`}
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -137,7 +182,7 @@ export function UploadDropzone({ onUpload, uploading, latestVersionNumber }: Upl
       {clientError ? (
         <p
           role="alert"
-          className="rounded-md border border-error/40 bg-error-soft px-3 py-2 text-xs font-medium text-error"
+          className="animate-futeone-page-enter rounded-md border border-error/40 bg-error-soft px-3 py-2 text-xs font-medium text-error"
         >
           {clientError}
         </p>
