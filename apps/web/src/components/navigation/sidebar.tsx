@@ -18,9 +18,9 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
   return (
     <aside
       aria-label="Primary sidebar"
-      className="hidden md:flex md:flex-col md:border-r md:border-border md:bg-surface"
+      className="hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col md:self-start md:border-r md:border-border md:bg-surface"
     >
-      <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-5">
         <span
           aria-hidden="true"
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sage-strong text-xs font-semibold tracking-tight text-white"
@@ -33,7 +33,7 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
         </div>
       </div>
 
-      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 p-3">
+      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
         {WORKSPACE_NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
@@ -65,7 +65,7 @@ export function Sidebar({ orgName = "Workspace", footerSlot, unreadCount = 0 }: 
         })}
       </nav>
 
-      {footerSlot ? <div className="border-t border-border p-3">{footerSlot}</div> : null}
+      {footerSlot ? <div className="shrink-0 border-t border-border p-3">{footerSlot}</div> : null}
     </aside>
   );
 }
