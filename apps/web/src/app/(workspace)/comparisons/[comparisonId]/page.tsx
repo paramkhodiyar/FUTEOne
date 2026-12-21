@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
 import { DetectedChangeCard } from "@/components/comparison/detected-change-card";
 import { DiffViewer } from "@/components/comparison/diff-viewer";
 import { ManualChangeForm } from "@/components/comparison/manual-change-form";
@@ -268,6 +269,32 @@ export default function ComparisonDetailPage() {
                 change={change}
                 oldVersionLabel={oldLabel}
                 newVersionLabel={newLabel}
+                actionSlot={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/changes/${change.id}`}>Details</Link>
+                    </Button>
+                    <ChangeDecisionActions
+                      changeId={change.id}
+                      fieldLabel={change.field}
+                      reviewStatus={change.reviewStatus}
+                      onDecided={(updated) => {
+                        setComparison((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                changes: prev.changes.map((item) =>
+                                  item.id === updated.id
+                                    ? { ...item, reviewStatus: updated.reviewStatus }
+                                    : item,
+                                ),
+                              }
+                            : prev,
+                        );
+                      }}
+                    />
+                  </div>
+                }
               />
             ))}
           </div>
