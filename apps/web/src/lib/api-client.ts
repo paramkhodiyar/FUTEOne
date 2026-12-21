@@ -9,6 +9,8 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace
 const CSRF_COOKIE_NAME = process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "futeone_csrf";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+export const UNAUTHORIZED_EVENT = "futeone:unauthorized";
+
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
     return null;
@@ -44,11 +46,15 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
 
-/**
- * Single configured API client for all browser requests to `/api/v1`.
- * Sends same-origin credentials and automatically attaches `x-csrf-token` on mutations.
- */
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+export interface ApiResultWithMeta<T> {
+  data: T;
+  totalCount: number | null;
+}
+
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<ApiResultWithMeta<T>> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const method = (options.method ?? "GET").toUpperCase();
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -72,6 +78,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     method,
     headers,
     credentials: "include",
+    cache: "no-store",
     body:
       options.body === undefined
         ? undefined
@@ -87,6 +94,15 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      !normalizedPath.startsWith("/auth/login") &&
+      !normalizedPath.startsWith("/auth/me")
+    ) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+
     const parsedError = apiErrorResponseSchema.safeParse(rawBody);
     if (parsedError.success) {
       throw new ApiClientError({
@@ -114,5 +130,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     });
   }
 
-  return envelope.data;
+  const totalHeader = response.headers.get("x-total-count");
+  const totalCount =
+    totalHeader !== null && Number.isFinite(Number(totalHeader)) ? Number(totalHeader) : null;
+
+  return { data: envelope.data, totalCount };
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const result = await apiRequestWithMeta<T>(path, options);
+  return result.data;
 }

@@ -31,7 +31,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-col">
         <Topbar orgName={orgName} contextLabel={contextLabel} rightSlot={topbarRightSlot} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-10">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 md:pb-10">
           {children}
         </main>
       </div>

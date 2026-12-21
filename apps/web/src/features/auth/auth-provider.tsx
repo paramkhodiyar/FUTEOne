@@ -7,10 +7,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { ApiClientError, apiRequest } from "@/lib/api-client";
+import { toast } from "sonner";
+import { ApiClientError, UNAUTHORIZED_EVENT, apiRequest } from "@/lib/api-client";
 
 interface AuthContextValue {
   session: AuthSessionInfo | null;
@@ -26,6 +28,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSessionInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const handlingExpiredRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -47,6 +50,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (handlingExpiredRef.current) {
+        return;
+      }
+      handlingExpiredRef.current = true;
+      setSession(null);
+      toast.error("Your session ended. Please sign in again.");
+      setTimeout(() => {
+        handlingExpiredRef.current = false;
+      }, 1500);
+    };
+
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
 
   const logout = useCallback(async () => {
     try {
