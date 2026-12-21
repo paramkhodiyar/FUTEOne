@@ -43,6 +43,9 @@ const rawEnvSchema = z.object({
     .max(20 * 1024 * 1024)
     .default(5 * 1024 * 1024),
   MAX_EXTRACTED_TEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(100_000),
+  OPENAI_API_KEY: z.string().trim().min(1).optional(),
+  OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(20_000),
 });
 
 export interface AppEnv {
@@ -62,6 +65,9 @@ export interface AppEnv {
   readonly storageDir: string;
   readonly maxUploadBytes: number;
   readonly maxExtractedTextChars: number;
+  readonly openaiApiKey: string | undefined;
+  readonly openaiModel: string;
+  readonly openaiTimeoutMs: number;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -102,6 +108,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     storageDir,
     maxUploadBytes: data.MAX_UPLOAD_BYTES,
     maxExtractedTextChars: data.MAX_EXTRACTED_TEXT_CHARS,
+    openaiApiKey: data.OPENAI_API_KEY,
+    openaiModel: data.OPENAI_MODEL,
+    openaiTimeoutMs: data.OPENAI_TIMEOUT_MS,
   });
 }
 
