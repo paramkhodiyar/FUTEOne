@@ -1,8 +1,9 @@
 "use client";
 
-import type { ChangeListItem, DocumentVersionDetail } from "@futeone/contracts";
+import type { ChangeListItem } from "@futeone/contracts";
 import {
   Archive,
+  ArrowRight,
   CheckCircle2,
   FileDiff,
   History,
@@ -15,7 +16,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { UploadDropzone } from "@/components/documents/upload-dropzone";
+import { PriorityBadge } from "@/components/changes/priority-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { Badge } from "@/components/ui/badge";
@@ -28,13 +29,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state-feedback";
@@ -44,6 +40,8 @@ import { ApiClientError, apiRequest, apiRequestWithMeta } from "@/lib/api-client
 import { cn } from "@/lib/utils";
 
 type RevisionTab = "active" | "archive";
+
+const PAGE_SIZE = 6;
 
 const TAB_OPTIONS: readonly { label: string; value: RevisionTab }[] = [
   { label: "Needs rework", value: "active" },
@@ -59,16 +57,17 @@ export default function RevisionsPage() {
   const [tab, setTab] = useState<RevisionTab>("active");
   const [projectFilter, setProjectFilter] = useState("");
   const [projectFilterName, setProjectFilterName] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [items, setItems] = useState<ChangeListItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [activeCount, setActiveCount] = useState(0);
   const [archiveCount, setArchiveCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [uploadTarget, setUploadTarget] = useState<ChangeListItem | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [closingId, setClosingId] = useState<string | null>(null);
   const [successDialog, setSuccessDialog] = useState<{
     open: boolean;
@@ -76,6 +75,14 @@ export default function RevisionsPage() {
     title: string;
     description: string;
   }>({ open: false, variant: "approved", title: "", description: "" });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadRevisions = useCallback(async () => {
     if (!canReadPending) {
@@ -91,24 +98,46 @@ export default function RevisionsPage() {
     setError(null);
 
     try {
-      const baseQs = new URLSearchParams({ status: "REJECTED", limit: "100", offset: "0" });
+      const listQs = new URLSearchParams({
+        status: "REJECTED",
+        archived: tab === "active" ? "false" : "true",
+        sort: "priority",
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+      });
+      const activeCountQs = new URLSearchParams({
+        status: "REJECTED",
+        archived: "false",
+        limit: "1",
+        offset: "0",
+      });
+      const archiveCountQs = new URLSearchParams({
+        status: "REJECTED",
+        archived: "true",
+        limit: "1",
+        offset: "0",
+      });
       if (projectFilter) {
-        baseQs.set("projectId", projectFilter);
+        listQs.set("projectId", projectFilter);
+        activeCountQs.set("projectId", projectFilter);
+        archiveCountQs.set("projectId", projectFilter);
+      }
+      if (debouncedSearch) {
+        listQs.set("q", debouncedSearch);
+        activeCountQs.set("q", debouncedSearch);
+        archiveCountQs.set("q", debouncedSearch);
       }
 
-      const activeQs = new URLSearchParams(baseQs);
-      activeQs.set("archived", "false");
-      const archiveQs = new URLSearchParams(baseQs);
-      archiveQs.set("archived", "true");
-
-      const [activeRes, archiveRes] = await Promise.all([
-        apiRequestWithMeta<ChangeListItem[]>(`/changes?${activeQs.toString()}`),
-        apiRequestWithMeta<ChangeListItem[]>(`/changes?${archiveQs.toString()}`),
+      const [listRes, activeRes, archiveRes] = await Promise.all([
+        apiRequestWithMeta<ChangeListItem[]>(`/changes?${listQs.toString()}`),
+        apiRequestWithMeta<ChangeListItem[]>(`/changes?${activeCountQs.toString()}`),
+        apiRequestWithMeta<ChangeListItem[]>(`/changes?${archiveCountQs.toString()}`),
       ]);
 
+      setItems(listRes.data);
+      setTotalCount(listRes.totalCount ?? listRes.data.length);
       setActiveCount(activeRes.totalCount ?? activeRes.data.length);
       setArchiveCount(archiveRes.totalCount ?? archiveRes.data.length);
-      setItems(tab === "active" ? activeRes.data : archiveRes.data);
       hasLoadedRef.current = true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load rejected revisions.");
@@ -116,48 +145,11 @@ export default function RevisionsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [canReadPending, projectFilter, tab]);
+  }, [canReadPending, projectFilter, debouncedSearch, page, tab]);
 
   useEffect(() => {
     void loadRevisions();
   }, [loadRevisions]);
-
-  async function handleUploadCorrection(file: File) {
-    if (!uploadTarget) {
-      return;
-    }
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const uploaded = await apiRequest<DocumentVersionDetail>(
-        `/projects/${uploadTarget.projectId}/versions`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
-
-      await apiRequest(`/changes/${uploadTarget.id}/resolve`, {
-        method: "POST",
-        body: { versionId: uploaded.id },
-      });
-
-      const targetField = uploadTarget.field;
-      setUploadTarget(null);
-      setSuccessDialog({
-        open: true,
-        variant: "approved",
-        title: "Corrected version uploaded",
-        description: `Uploaded ${uploaded.fileName} as v${uploaded.versionNumber} for "${targetField}". It is now awaiting Reviewer approval to close.`,
-      });
-      await loadRevisions();
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Could not upload revision.");
-    } finally {
-      setUploading(false);
-    }
-  }
 
   async function handleApproveAndClose(change: ChangeListItem) {
     setClosingId(change.id);
@@ -214,17 +206,25 @@ export default function RevisionsPage() {
         title="Revisions"
         description={
           canUpload
-            ? "Address Reviewer feedback and upload corrected brief versions. Approved fixes move automatically to Archive."
+            ? "Open an item to inspect Reviewer feedback and source evidence before uploading a corrected version and setting its priority."
             : "Track rejected feedback, review uploaded rework versions, and close resolved items into Archive."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search revisions..."
+              ariaLabel="Search rejected revisions"
+              className="w-full sm:w-52"
+            />
             <ProjectPicker
               value={projectFilter}
               selectedLabel={projectFilterName}
               onChange={(nextId, project) => {
                 setProjectFilter(nextId);
                 setProjectFilterName(project?.name ?? "");
+                setPage(1);
               }}
               title="Filter revisions by project"
               description="Search or browse your organisation's projects."
@@ -233,7 +233,10 @@ export default function RevisionsPage() {
               ariaLabel="Filter revision status"
               options={TAB_OPTIONS}
               value={tab}
-              onChange={setTab}
+              onChange={(nextTab) => {
+                setTab(nextTab);
+                setPage(1);
+              }}
             />
           </div>
         }
@@ -269,22 +272,38 @@ export default function RevisionsPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={tab === "active" ? CheckCircle2 : Archive}
-          title={tab === "active" ? "All caught up" : "No archived revisions yet"}
+          title={
+            debouncedSearch
+              ? "No matching revisions"
+              : tab === "active"
+                ? "All caught up"
+                : "No archived revisions yet"
+          }
           description={
-            tab === "active"
-              ? "There are no open rejected changes needing rework right now."
-              : "Once a Reviewer approves and closes a rejected revision, it moves here for reference."
+            debouncedSearch
+              ? `No revisions match "${debouncedSearch}".`
+              : tab === "active"
+                ? "There are no open rejected changes needing rework right now."
+                : "Once a Reviewer approves and closes a rejected revision, it moves here for reference."
+          }
+          action={
+            debouncedSearch ? (
+              <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            ) : undefined
           }
         />
       ) : (
-        <section
-          key={tab}
-          aria-busy={refreshing}
-          className={cn(
-            "flex flex-col gap-4 transition-opacity duration-200",
-            refreshing ? "opacity-50" : "animate-futeone-page-enter",
-          )}
-        >
+        <>
+          <section
+            key={`${tab}-${page}-${debouncedSearch}`}
+            aria-busy={refreshing}
+            className={cn(
+              "flex flex-col gap-4 transition-opacity duration-200",
+              refreshing ? "opacity-50" : "animate-futeone-page-enter",
+            )}
+          >
           {items.map((item) => {
             const isArchived = Boolean(item.closedAt);
             const hasRework = Boolean(item.resolvedByVersionId);
@@ -296,7 +315,7 @@ export default function RevisionsPage() {
                   "min-w-0 transition-all",
                   isArchived
                     ? "border-dashed border-border bg-surface-subtle/50 opacity-75 hover:opacity-95"
-                    : "border-error/30 bg-surface",
+                    : "border-error/30 bg-surface hover:border-sage",
                 )}
               >
                 <CardHeader className="pb-3">
@@ -318,6 +337,7 @@ export default function RevisionsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {hasRework ? <PriorityBadge priority={item.priority} /> : null}
                       {isArchived ? (
                         <Badge variant="neutral">
                           <Archive className="h-3 w-3" aria-hidden="true" />
@@ -326,7 +346,7 @@ export default function RevisionsPage() {
                       ) : hasRework ? (
                         <Badge variant="pending">
                           <Upload className="h-3 w-3" aria-hidden="true" />
-                          Fix uploaded · v{item.resolvedByVersionNumber}
+                          In Reapprovals · v{item.resolvedByVersionNumber}
                         </Badge>
                       ) : (
                         <Badge variant="error">
@@ -355,6 +375,13 @@ export default function RevisionsPage() {
                       </strong>
                       {item.latestDecision.comment}
                     </div>
+                  ) : null}
+
+                  {item.designerNote ? (
+                    <p className="rounded-md border border-sage/40 bg-sage-soft/50 px-3 py-2 text-xs text-sage-strong">
+                      <strong className="font-semibold">Designer fix note: </strong>
+                      {item.designerNote}
+                    </p>
                   ) : null}
 
                   {isArchived && item.closedAt ? (
@@ -386,13 +413,11 @@ export default function RevisionsPage() {
                   {!isArchived ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {canUpload ? (
-                        <Button
-                          size="sm"
-                          variant={hasRework ? "outline" : "default"}
-                          onClick={() => setUploadTarget(item)}
-                        >
-                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                          {hasRework ? "Upload newer fix" : "Upload corrected version"}
+                        <Button asChild size="sm" variant={hasRework ? "outline" : "default"}>
+                          <Link href={`/changes/${item.id}`}>
+                            {hasRework ? "Review rework" : "Review & re-upload"}
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
                         </Button>
                       ) : null}
                       {canApprove ? (
@@ -415,35 +440,16 @@ export default function RevisionsPage() {
               </Card>
             );
           })}
-        </section>
-      )}
+          </section>
 
-      <Dialog
-        open={Boolean(uploadTarget)}
-        onOpenChange={(open) => {
-          if (!open && !uploading) {
-            setUploadTarget(null);
-          }
-        }}
-      >
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Upload corrected brief</DialogTitle>
-            <DialogDescription>
-              {uploadTarget
-                ? `Fix "${uploadTarget.field}" in ${uploadTarget.projectName}. Uploading creates a new immutable version and links it for Reviewer approval.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          {uploadTarget ? (
-            <UploadDropzone
-              onUpload={handleUploadCorrection}
-              uploading={uploading}
-              latestVersionNumber={uploadTarget.newVersionNumber}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={totalCount}
+            onPageChange={setPage}
+          />
+        </>
+      )}
 
       <SuccessDialog
         open={successDialog.open}
