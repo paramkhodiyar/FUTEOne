@@ -334,4 +334,20 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
       .set("Cookie", `futeone_session=${reviewerCookie}`);
     expect(reviewerApprove.status).toBe(200);
   });
+
+  it("disables /auth/demo-accounts outside development", async () => {
+    const testRes = await request(app).get("/api/v1/auth/demo-accounts");
+    expect(testRes.status).toBe(404);
+
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    resetEnvCacheForTest();
+    try {
+      const prodRes = await request(app).get("/api/v1/auth/demo-accounts");
+      expect(prodRes.status).toBe(404);
+    } finally {
+      process.env.NODE_ENV = previousNodeEnv;
+      resetEnvCacheForTest();
+    }
+  });
 });
