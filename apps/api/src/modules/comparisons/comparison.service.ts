@@ -1,4 +1,11 @@
-import type { ComparisonDetail, ComparisonSummary } from "@briefline/contracts";
+import type {
+  AiStatus,
+  ComparisonDetail,
+  ComparisonSummary,
+  DiffLine,
+  ManualChangesSubmission,
+} from "@briefline/contracts";
+import { getEnv } from "../../config/env.js";
 import {
   AiAnalysisError,
   defaultComparisonAnalyzer,
@@ -19,12 +26,24 @@ import {
 import { computeDeterministicDiff, formatDiffSummaryForPrompt } from "./diff.js";
 import { validateDetectedChangesEvidence } from "./evidence-validator.js";
 
+export function getAiStatus(): AiStatus {
+  const env = getEnv();
+  const configured = Boolean(env.aiApiKey && env.aiProvider);
+  return {
+    configured,
+    provider: configured ? env.aiProvider! : null,
+    model: configured ? env.aiModel : null,
+    manualFallbackAvailable: true,
+  };
+}
+
 async function executeComparisonAnalysis(params: {
   organisationId: string;
   projectId: string;
   comparisonId: string;
   oldText: string;
   newText: string;
+  diffLines: DiffLine[];
   diffSnippet: string;
   analyzer: ComparisonAnalyzer;
   requestId?: string;
@@ -36,14 +55,13 @@ async function executeComparisonAnalysis(params: {
 
   const start = Date.now();
   try {
-    // Short-circuit when documents are identical to avoid unnecessary AI token spend.
     if (params.oldText.trim() === params.newText.trim()) {
       await saveComparisonCompleted({
         organisationId: params.organisationId,
         projectId: params.projectId,
         comparisonId: params.comparisonId,
         summary: "No textual differences detected between these versions.",
-        aiModel: null,
+        aiModel: "deterministic-diff",
         changes: [],
       });
       return;
@@ -59,12 +77,13 @@ async function executeComparisonAnalysis(params: {
       analysis.output,
       params.oldText,
       params.newText,
+      params.diffLines,
     );
 
     if (analysis.output.changes.length > 0 && validChanges.length === 0) {
       throw new AiAnalysisError(
         "AI_INVALID_RESPONSE",
-        "Detected changes could not be verified against the source documents and were blocked from review. Please retry.",
+        "AI output failed source-evidence verification and was blocked. Retry or use manual verification.",
       );
     }
 
@@ -91,12 +110,11 @@ async function executeComparisonAnalysis(params: {
       "Comparison analysis completed",
     );
   } catch (error) {
-    const errorCode =
-      error instanceof AiAnalysisError ? error.code : "AI_UPSTREAM_ERROR";
+    const errorCode = error instanceof AiAnalysisError ? error.code : "AI_UPSTREAM_ERROR";
     const errorMessage =
       error instanceof AiAnalysisError
         ? error.message
-        : "Comparison analysis failed unexpectedly. Your documents are preserved — please retry.";
+        : "Comparison analysis failed. Documents are preserved — retry or verify manually.";
 
     await saveComparisonFailed({
       organisationId: params.organisationId,
@@ -135,7 +153,6 @@ export async function startComparison(
     findVersionById(params.organisationId, params.projectId, params.newVersionId),
   ]);
 
-  // Return 404 for missing, cross-tenant, OR cross-project version IDs.
   if (!oldVersion || !newVersion) {
     throw new AppError(
       404,
@@ -163,6 +180,7 @@ export async function startComparison(
       comparisonId: record.id,
       oldText: oldVersion.extractedText,
       newText: newVersion.extractedText,
+      diffLines: diffResult,
       diffSnippet,
       analyzer,
       requestId: params.requestId,
@@ -194,11 +212,7 @@ export async function retryComparison(
   }
 
   if (existing.status !== "FAILED" && existing.status !== "PENDING") {
-    throw new AppError(
-      409,
-      "CONFLICT",
-      "Only pending or failed comparisons can be retried.",
-    );
+    throw new AppError(409, "CONFLICT", "Only pending or failed comparisons can be retried.");
   }
 
   const diffSnippet = formatDiffSummaryForPrompt(existing.diffLines);
@@ -208,10 +222,82 @@ export async function retryComparison(
     comparisonId: existing.id,
     oldText: existing.oldVersion.extractedText,
     newText: existing.newVersion.extractedText,
+    diffLines: existing.diffLines,
     diffSnippet,
     analyzer,
     requestId: params.requestId,
   });
+
+  const updated = await findComparisonDetail(params.organisationId, existing.id, false);
+  if (!updated) {
+    throw new AppError(404, "NOT_FOUND", "Comparison not found.");
+  }
+  return updated;
+}
+
+export async function submitManualComparisonChanges(params: {
+  organisationId: string;
+  comparisonId: string;
+  input: ManualChangesSubmission;
+  requestId?: string;
+}): Promise<ComparisonDetail> {
+  const existing = await findComparisonDetail(params.organisationId, params.comparisonId, false);
+  if (!existing) {
+    throw new AppError(404, "NOT_FOUND", "Comparison not found.");
+  }
+
+  if (existing.status === "COMPLETED" && existing.changes.some((c) => c.reviewStatus !== "PENDING")) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Cannot overwrite changes after a Reviewer has already recorded decisions.",
+    );
+  }
+
+  const validation = validateDetectedChangesEvidence(
+    {
+      summary: params.input.summary ?? "Manually verified changes queued for review.",
+      changes: params.input.changes,
+    },
+    existing.oldVersion.extractedText,
+    existing.newVersion.extractedText,
+    existing.diffLines,
+  );
+
+  if (validation.rejectedCount > 0 || validation.validChanges.length === 0) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      validation.rejectionReasons[0] ??
+        "Manual changes must cite exact changed lines from the source versions.",
+      validation.rejectionReasons.map((message, index) => ({
+        path: `changes.${index}`,
+        message,
+      })),
+    );
+  }
+
+  await saveComparisonCompleted({
+    organisationId: params.organisationId,
+    projectId: existing.projectId,
+    comparisonId: existing.id,
+    summary:
+      params.input.summary ??
+      `${validation.validChanges.length} manually verified ${validation.validChanges.length === 1 ? "change" : "changes"} queued for review.`,
+    aiModel: "manual-verification",
+    changes: validation.validChanges,
+  });
+
+  getLogger().info(
+    {
+      event: "comparison.manual_verified",
+      requestId: params.requestId,
+      organisationId: params.organisationId,
+      comparisonId: existing.id,
+      changeCount: validation.validChanges.length,
+    },
+    "Manual comparison verification saved",
+  );
 
   const updated = await findComparisonDetail(params.organisationId, existing.id, false);
   if (!updated) {

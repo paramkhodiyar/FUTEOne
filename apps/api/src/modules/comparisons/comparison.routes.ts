@@ -2,7 +2,9 @@ import {
   comparisonIdParamSchema,
   createComparisonSchema,
   hasPermission,
+  manualChangesSubmissionSchema,
   projectIdParamSchema,
+  type AiStatus,
   type ApiSuccessResponse,
   type ComparisonDetail,
   type ComparisonSummary,
@@ -12,13 +14,23 @@ import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import {
+  getAiStatus,
   getComparisonDetail,
   getProjectComparisons,
   retryComparison,
   startComparison,
+  submitManualComparisonChanges,
 } from "./comparison.service.js";
 
 export const comparisonRouter = Router();
+
+comparisonRouter.get("/ai/status", authenticate, (_req, res) => {
+  const payload: ApiSuccessResponse<AiStatus> = {
+    success: true,
+    data: getAiStatus(),
+  };
+  res.status(200).json(payload);
+});
 
 comparisonRouter.post(
   "/comparisons",
@@ -54,6 +66,29 @@ comparisonRouter.post(
     const comparison = await retryComparison({
       organisationId: req.tenant!.organisationId,
       comparisonId,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ComparisonDetail> = {
+      success: true,
+      data: comparison,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+comparisonRouter.post(
+  "/comparisons/:comparisonId/manual-changes",
+  authenticate,
+  requireCsrf,
+  requirePermission("comparison:create"),
+  async (req, res) => {
+    const { comparisonId } = comparisonIdParamSchema.parse(req.params);
+    const input = manualChangesSubmissionSchema.parse(req.body);
+    const comparison = await submitManualComparisonChanges({
+      organisationId: req.tenant!.organisationId,
+      comparisonId,
+      input,
       requestId: req.requestId,
     });
 
