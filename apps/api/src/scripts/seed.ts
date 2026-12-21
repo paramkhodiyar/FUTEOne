@@ -1,4 +1,4 @@
-import type { UserRole } from "@briefline/contracts";
+import type { UserRole } from "@futeone/contracts";
 import { getEnv } from "../config/env.js";
 import { closeDatabasePool, getDatabasePool } from "../infrastructure/database/pool.js";
 import { hashPassword } from "../modules/auth/password.js";

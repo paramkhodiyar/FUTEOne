@@ -1,4 +1,4 @@
-import type { UserRole } from "@briefline/contracts";
+import type { UserRole } from "@futeone/contracts";
 import dotenv from "dotenv";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -59,8 +59,8 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
     expect(res.status).toBe(200);
     const setCookies = res.headers["set-cookie"] as string[] | undefined;
     return {
-      sessionCookie: `briefline_session=${extractCookie(setCookies, "briefline_session")}`,
-      csrfToken: extractCookie(setCookies, "briefline_csrf")!,
+      sessionCookie: `futeone_session=${extractCookie(setCookies, "futeone_session")}`,
+      csrfToken: extractCookie(setCookies, "futeone_csrf")!,
     };
   }
 

@@ -8,7 +8,7 @@ import {
   type ApiSuccessResponse,
   type ComparisonDetail,
   type ComparisonSummary,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";

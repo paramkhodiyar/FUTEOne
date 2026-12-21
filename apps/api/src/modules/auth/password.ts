@@ -27,7 +27,7 @@ let dummyHashPromise: Promise<string> | null = null;
  */
 export async function verifyDummyPassword(plainPassword: string): Promise<void> {
   if (!dummyHashPromise) {
-    dummyHashPromise = hashPassword("briefline-dummy-timing-guard-value");
+    dummyHashPromise = hashPassword("futeone-dummy-timing-guard-value");
   }
   const dummyHash = await dummyHashPromise;
   await verifyPassword(dummyHash, plainPassword);

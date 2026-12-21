@@ -1,4 +1,4 @@
-import { aiComparisonOutputSchema, type AiComparisonOutput } from "@briefline/contracts";
+import { aiComparisonOutputSchema, type AiComparisonOutput } from "@futeone/contracts";
 import OpenAI from "openai";
 import { getEnv, type AiProvider } from "../../config/env.js";
 

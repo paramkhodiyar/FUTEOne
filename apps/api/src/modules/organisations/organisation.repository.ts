@@ -1,4 +1,4 @@
-import type { OrganisationSettings, OrganisationSummary } from "@briefline/contracts";
+import type { OrganisationSettings, OrganisationSummary } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 
 interface OrganisationRow {

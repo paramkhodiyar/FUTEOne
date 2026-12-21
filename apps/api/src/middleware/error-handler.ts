@@ -1,4 +1,4 @@
-import type { ApiErrorCode, ApiErrorDetail, ApiErrorResponse } from "@briefline/contracts";
+import type { ApiErrorCode, ApiErrorDetail, ApiErrorResponse } from "@futeone/contracts";
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { getLogger } from "../infrastructure/logger/logger.js";

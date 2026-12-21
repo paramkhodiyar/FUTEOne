@@ -1,4 +1,4 @@
-import { loginRequestSchema, type ApiSuccessResponse, type AuthSessionInfo } from "@briefline/contracts";
+import { loginRequestSchema, type ApiSuccessResponse, type AuthSessionInfo } from "@futeone/contracts";
 import { Router } from "express";
 import { getEnv } from "../../config/env.js";
 import { getLogger } from "../../infrastructure/logger/logger.js";

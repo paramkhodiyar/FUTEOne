@@ -1,4 +1,4 @@
-import type { HealthResponse } from "@briefline/contracts";
+import type { HealthResponse } from "@futeone/contracts";
 import { Router } from "express";
 import { checkDatabaseConnection } from "../infrastructure/database/pool.js";
 
@@ -10,7 +10,7 @@ healthRouter.get("/health", async (_req, res) => {
     success: true,
     data: {
       status: dbConnected ? "ok" : "degraded",
-      service: "briefline-api",
+      service: "futeone-api",
       version: "0.1.0",
       timestamp: new Date().toISOString(),
       database: dbConnected ? "connected" : "disconnected",

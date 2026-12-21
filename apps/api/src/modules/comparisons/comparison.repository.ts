@@ -8,7 +8,7 @@ import type {
   DiffLine,
   ImpactType,
   ReviewStatus,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 import type { ValidatedDetectedChange } from "./evidence-validator.js";
 

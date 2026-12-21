@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DocumentVersionDetail, DocumentVersionSummary } from "@briefline/contracts";
+import type { DocumentVersionDetail, DocumentVersionSummary } from "@futeone/contracts";
 import { privateStorage } from "../../infrastructure/storage/local-storage.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { findProjectByTenant } from "../projects/project.repository.js";

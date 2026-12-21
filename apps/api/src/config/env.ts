@@ -29,11 +29,11 @@ const rawEnvSchema = z.object({
   SESSION_COOKIE_NAME: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{3,40}$/)
-    .default("briefline_session"),
+    .default("futeone_session"),
   CSRF_COOKIE_NAME: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{3,40}$/)
-    .default("briefline_csrf"),
+    .default("futeone_csrf"),
   STORAGE_DIR: z.string().min(1).default("./storage/private"),
   MAX_UPLOAD_BYTES: z.coerce
     .number()

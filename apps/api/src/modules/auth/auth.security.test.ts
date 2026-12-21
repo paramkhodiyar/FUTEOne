@@ -1,4 +1,4 @@
-import { hasPermission, type UserRole } from "@briefline/contracts";
+import { hasPermission, type UserRole } from "@futeone/contracts";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import express from "express";
@@ -143,7 +143,7 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
 
       expect(loginRes.status).toBe(200);
       const setCookies = loginRes.headers["set-cookie"] as string[] | undefined;
-      const sessionCookieHeader = setCookies?.find((c) => c.startsWith("briefline_session="));
+      const sessionCookieHeader = setCookies?.find((c) => c.startsWith("futeone_session="));
       expect(sessionCookieHeader).toContain("HttpOnly");
       expect(sessionCookieHeader).toContain("SameSite=Lax");
 
@@ -168,7 +168,7 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
 
     const csrfToken = extractCookieValue(
       loginRes.headers["set-cookie"] as string[] | undefined,
-      "briefline_csrf",
+      "futeone_csrf",
     );
     expect(csrfToken).toBeTruthy();
 
@@ -196,11 +196,11 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
 
     const rawSession = extractCookieValue(
       loginRes.headers["set-cookie"] as string[] | undefined,
-      "briefline_session",
+      "futeone_session",
     );
     const reused = await request(app)
       .get("/api/v1/auth/me")
-      .set("Cookie", `briefline_session=${rawSession}`);
+      .set("Cookie", `futeone_session=${rawSession}`);
     expect(reused.status).toBe(401);
   });
 
@@ -214,7 +214,7 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
 
     const res = await request(app)
       .get("/api/v1/auth/me")
-      .set("Cookie", `briefline_session=${rawToken}`);
+      .set("Cookie", `futeone_session=${rawToken}`);
     expect(res.status).toBe(401);
   });
 
@@ -271,7 +271,7 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
       .send({ email: users.alphaDesigner.email, password: testPassword });
     const designerCookie = extractCookieValue(
       designerLogin.headers["set-cookie"] as string[] | undefined,
-      "briefline_session",
+      "futeone_session",
     );
 
     const marketingLogin = await request(app)
@@ -279,7 +279,7 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
       .send({ email: users.alphaMarketing.email, password: testPassword });
     const marketingCookie = extractCookieValue(
       marketingLogin.headers["set-cookie"] as string[] | undefined,
-      "briefline_session",
+      "futeone_session",
     );
 
     const reviewerLogin = await request(app)
@@ -287,22 +287,22 @@ describe("Phase 1: identity, CSRF, tenant isolation, and RBAC", () => {
       .send({ email: users.alphaReviewer.email, password: testPassword });
     const reviewerCookie = extractCookieValue(
       reviewerLogin.headers["set-cookie"] as string[] | undefined,
-      "briefline_session",
+      "futeone_session",
     );
 
     const designerApprove = await request(rbacApp)
       .post("/test-approve")
-      .set("Cookie", `briefline_session=${designerCookie}`);
+      .set("Cookie", `futeone_session=${designerCookie}`);
     expect(designerApprove.status).toBe(403);
 
     const marketingUpload = await request(rbacApp)
       .post("/test-upload")
-      .set("Cookie", `briefline_session=${marketingCookie}`);
+      .set("Cookie", `futeone_session=${marketingCookie}`);
     expect(marketingUpload.status).toBe(403);
 
     const reviewerApprove = await request(rbacApp)
       .post("/test-approve")
-      .set("Cookie", `briefline_session=${reviewerCookie}`);
+      .set("Cookie", `futeone_session=${reviewerCookie}`);
     expect(reviewerApprove.status).toBe(200);
   });
 });

@@ -1,5 +1,5 @@
 -- 001_initial_organisations.sql
--- Baseline tenant entity for Briefline (Project Change Desk).
+-- Baseline tenant entity for FuteOne.
 -- All future tenant-owned tables reference organisations(id).
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

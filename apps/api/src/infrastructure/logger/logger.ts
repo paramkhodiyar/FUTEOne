@@ -35,7 +35,7 @@ export function getLogger(): pino.Logger {
   if (!cachedLogger) {
     const env = getEnv();
     cachedLogger = pino({
-      name: "briefline-api",
+      name: "futeone-api",
       level: env.nodeEnv === "test" ? "silent" : env.logLevel,
       redact: {
         paths: REDACTED_PATHS,

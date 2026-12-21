@@ -1,5 +1,5 @@
 {
-  "name": "@briefline/api",
+  "name": "@futeone/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "db:seed": "tsx src/scripts/seed.ts"
   },
   "dependencies": {
-    "@briefline/contracts": "workspace:*",
+    "@futeone/contracts": "workspace:*",
     "argon2": "^0.45.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

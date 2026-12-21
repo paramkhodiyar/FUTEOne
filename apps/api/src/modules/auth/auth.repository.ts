@@ -1,4 +1,4 @@
-import type { OrganisationSettings, UserRole } from "@briefline/contracts";
+import type { OrganisationSettings, UserRole } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 
 export interface UserCredentialRow {

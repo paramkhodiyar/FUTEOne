@@ -1,4 +1,4 @@
-import type { DocumentVersionDetail, DocumentVersionSummary } from "@briefline/contracts";
+import type { DocumentVersionDetail, DocumentVersionSummary } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 
 interface VersionSummaryRow {

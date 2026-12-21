@@ -20,7 +20,7 @@ describe("loadEnv", () => {
       NODE_ENV: "development",
       API_PORT: "4100",
       ALLOWED_ORIGINS: "http://localhost:3000, https://example.com",
-      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_test",
+      DATABASE_URL: "postgresql://tester@localhost:5432/futeone_test",
       PG_SSL: "false",
     });
 
@@ -31,7 +31,7 @@ describe("loadEnv", () => {
 
     const prodConfig = loadEnv({
       NODE_ENV: "production",
-      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_prod",
+      DATABASE_URL: "postgresql://tester@localhost:5432/futeone_prod",
     });
     expect(prodConfig.cookieSecure).toBe(true);
   });
@@ -39,7 +39,7 @@ describe("loadEnv", () => {
   it("auto-detects Groq OpenAI-compatible defaults and supports custom endpoints", () => {
     const groqConfig = loadEnv({
       NODE_ENV: "test",
-      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_test",
+      DATABASE_URL: "postgresql://tester@localhost:5432/futeone_test",
       GROQ_API_KEY: "gsk_test_placeholder",
     });
     expect(groqConfig.aiProvider).toBe("groq");
@@ -48,7 +48,7 @@ describe("loadEnv", () => {
 
     const customConfig = loadEnv({
       NODE_ENV: "test",
-      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_test",
+      DATABASE_URL: "postgresql://tester@localhost:5432/futeone_test",
       AI_PROVIDER: "custom",
       AI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai",
       AI_API_KEY: "custom_placeholder",

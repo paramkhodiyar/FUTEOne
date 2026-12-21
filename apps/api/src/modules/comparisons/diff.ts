@@ -1,4 +1,4 @@
-import type { DiffLine } from "@briefline/contracts";
+import type { DiffLine } from "@futeone/contracts";
 import { diffLines } from "diff";
 
 /**

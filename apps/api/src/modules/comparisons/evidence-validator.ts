@@ -1,4 +1,4 @@
-import type { AiComparisonOutput, AiDetectedChange, DiffLine } from "@briefline/contracts";
+import type { AiComparisonOutput, AiDetectedChange, DiffLine } from "@futeone/contracts";
 
 function normalizeForMatch(value: string): string {
   return value.replace(/\s+/g, " ").trim().toLowerCase();

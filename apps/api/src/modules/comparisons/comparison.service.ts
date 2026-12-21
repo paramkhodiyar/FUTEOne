@@ -4,7 +4,7 @@ import type {
   ComparisonSummary,
   DiffLine,
   ManualChangesSubmission,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { getEnv } from "../../config/env.js";
 import {
   AiAnalysisError,

@@ -4,7 +4,7 @@ import {
   type ApiSuccessResponse,
   type DocumentVersionDetail,
   type DocumentVersionSummary,
-} from "@briefline/contracts";
+} from "@futeone/contracts";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer, { MulterError } from "multer";
 import { getEnv } from "../../config/env.js";

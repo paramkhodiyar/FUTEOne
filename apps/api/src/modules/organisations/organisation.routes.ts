@@ -1,4 +1,4 @@
-import type { ApiSuccessResponse, OrganisationSummary } from "@briefline/contracts";
+import type { ApiSuccessResponse, OrganisationSummary } from "@futeone/contracts";
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../middleware/authorize.js";

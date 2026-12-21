@@ -1,4 +1,4 @@
-import type { UserRole } from "@briefline/contracts";
+import type { UserRole } from "@futeone/contracts";
 import dotenv from "dotenv";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -76,13 +76,13 @@ describe("Phase 2: projects, private storage, validation, and immutable versions
     expect(res.status).toBe(200);
     const setCookies = res.headers["set-cookie"] as string[] | undefined;
     return {
-      sessionCookie: `briefline_session=${extractCookie(setCookies, "briefline_session")}`,
-      csrfToken: extractCookie(setCookies, "briefline_csrf")!,
+      sessionCookie: `futeone_session=${extractCookie(setCookies, "futeone_session")}`,
+      csrfToken: extractCookie(setCookies, "futeone_csrf")!,
     };
   }
 
   beforeAll(async () => {
-    tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), `briefline-test-${runTag}-`));
+    tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), `futeone-test-${runTag}-`));
     process.env.NODE_ENV = "test";
     process.env.DATABASE_URL = getSafeTestDatabaseUrl();
     process.env.STORAGE_DIR = tempStorageDir;

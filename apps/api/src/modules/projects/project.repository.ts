@@ -1,4 +1,4 @@
-import type { ProjectSummary } from "@briefline/contracts";
+import type { ProjectSummary } from "@futeone/contracts";
 import { getDatabasePool } from "../../infrastructure/database/pool.js";
 
 interface ProjectRow {

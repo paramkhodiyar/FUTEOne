@@ -12,7 +12,7 @@ function startServer(): void {
   const server = app.listen(env.apiPort, () => {
     logger.info(
       { event: "server.started", port: env.apiPort, env: env.nodeEnv },
-      "Briefline API listening",
+      "FuteOne API listening",
     );
   });
 
@@ -20,7 +20,7 @@ function startServer(): void {
     logger.info({ event: "server.stopping", signal }, "Graceful shutdown started");
     server.close(async () => {
       await closeDatabasePool();
-      logger.info({ event: "server.stopped" }, "Briefline API stopped");
+      logger.info({ event: "server.stopped" }, "FuteOne API stopped");
       process.exit(0);
     });
 

@@ -1,4 +1,4 @@
-import type { UserRole } from "@briefline/contracts";
+import type { UserRole } from "@futeone/contracts";
 
 export interface AuthenticatedContext {
   readonly sessionId: string;

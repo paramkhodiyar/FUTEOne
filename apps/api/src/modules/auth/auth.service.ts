@@ -1,4 +1,4 @@
-import { getPermissionsForRole, type AuthSessionInfo } from "@briefline/contracts";
+import { getPermissionsForRole, type AuthSessionInfo } from "@futeone/contracts";
 import type { CookieOptions, Response } from "express";
 import { getEnv } from "../../config/env.js";
 import { AppError } from "../../middleware/error-handler.js";

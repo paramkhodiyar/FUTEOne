@@ -1,4 +1,4 @@
-import { hasPermission, type Permission } from "@briefline/contracts";
+import { hasPermission, type Permission } from "@futeone/contracts";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { AppError } from "./error-handler.js";
 
