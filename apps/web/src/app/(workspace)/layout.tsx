@@ -7,18 +7,11 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { NotificationBell } from "@/components/navigation/notification-bell";
-import { Badge } from "@/components/ui/badge";
+import { RoleBadge } from "@/components/navigation/role-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-provider";
 import { apiRequest } from "@/lib/api-client";
-
-const ROLE_LABELS: Record<string, string> = {
-  DESIGNER: "Designer",
-  REVIEWER: "Reviewer",
-  MARKETING: "Marketing",
-  SALES: "Sales",
-};
 
 export const ALERTS_UPDATED_EVENT = "futeone:alerts-updated";
 
@@ -83,8 +76,6 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const roleLabel = ROLE_LABELS[session.user.role] ?? session.user.role;
-
   return (
     <AppShell
       orgName={session.organisation.name}
@@ -98,9 +89,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
               void loadUnreadCount();
             }}
           />
-          <Badge variant="neutral" className="hidden sm:inline-flex">
-            {roleLabel}
-          </Badge>
+          <RoleBadge role={session.user.role} className="hidden sm:inline-flex" />
           <Button
             variant="ghost"
             size="sm"
