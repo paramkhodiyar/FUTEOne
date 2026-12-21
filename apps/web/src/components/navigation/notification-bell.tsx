@@ -1,7 +1,7 @@
 "use client";
 
 import type { NotificationRecord } from "@futeone/contracts";
-import { ArrowRight, Bell, CheckCheck, CircleDot, XCircle } from "lucide-react";
+import { ArrowRight, Bell, CheckCheck, CircleDot, Clock, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -162,6 +162,8 @@ export function NotificationBell({ unreadCount, onUpdated }: NotificationBellPro
                 {items.map((item) => {
                   const isUnread = !item.readAt;
                   const isRejected = item.type === "CHANGE_REJECTED";
+                  const isReapproval = item.type === "REAPPROVAL_REQUESTED";
+                  const isPendingReview = item.type === "CHANGE_PENDING_REVIEW";
                   return (
                     <li key={item.id}>
                       <button
@@ -169,12 +171,23 @@ export function NotificationBell({ unreadCount, onUpdated }: NotificationBellPro
                         onClick={() => void handleSelect(item)}
                         className={cn(
                           "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle/70",
-                          isUnread && (isRejected ? "bg-error-soft/35" : "bg-clay-soft/25"),
+                          isUnread &&
+                            (isRejected
+                              ? "bg-error-soft/35"
+                              : isReapproval
+                                ? "bg-clay-soft/40"
+                                : isPendingReview
+                                  ? "bg-sage-soft/35"
+                                  : "bg-clay-soft/25"),
                         )}
                       >
                         <span className="mt-0.5 shrink-0">
                           {isRejected ? (
                             <XCircle className="h-4 w-4 text-error" aria-hidden="true" />
+                          ) : isReapproval ? (
+                            <RotateCcw className="h-4 w-4 text-clay-strong" aria-hidden="true" />
+                          ) : isPendingReview ? (
+                            <Clock className="h-4 w-4 text-sage-strong" aria-hidden="true" />
                           ) : isUnread ? (
                             <CircleDot className="h-4 w-4 text-clay-strong" aria-hidden="true" />
                           ) : (

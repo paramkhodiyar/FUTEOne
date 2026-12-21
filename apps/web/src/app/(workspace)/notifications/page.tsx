@@ -1,7 +1,16 @@
 "use client";
 
 import type { NotificationRecord } from "@futeone/contracts";
-import { ArrowRight, Bell, CheckCheck, CircleDot, RefreshCw, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  CheckCheck,
+  CircleDot,
+  Clock,
+  RefreshCw,
+  RotateCcw,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -175,6 +184,8 @@ export default function NotificationsPage() {
             {items.map((item) => {
               const isUnread = !item.readAt;
               const isRejected = item.type === "CHANGE_REJECTED";
+              const isReapproval = item.type === "REAPPROVAL_REQUESTED";
+              const isPendingReview = item.type === "CHANGE_PENDING_REVIEW";
               return (
                 <Card
                   key={item.id}
@@ -182,9 +193,13 @@ export default function NotificationsPage() {
                     "transition-colors",
                     isRejected && isUnread
                       ? "border-error/45 bg-error-soft/35"
-                      : isUnread
-                        ? "border-clay/60 bg-clay-soft/20"
-                        : undefined,
+                      : isReapproval && isUnread
+                        ? "border-clay/60 bg-clay-soft/30"
+                        : isPendingReview && isUnread
+                          ? "border-sage/55 bg-sage-soft/30"
+                          : isUnread
+                            ? "border-clay/60 bg-clay-soft/20"
+                            : undefined,
                   )}
                 >
                   <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -192,6 +207,10 @@ export default function NotificationsPage() {
                       <span className="mt-1 shrink-0">
                         {isRejected ? (
                           <XCircle className="h-4 w-4 text-error" aria-label="Rejected" />
+                        ) : isReapproval ? (
+                          <RotateCcw className="h-4 w-4 text-clay-strong" aria-label="Reapproval" />
+                        ) : isPendingReview ? (
+                          <Clock className="h-4 w-4 text-sage-strong" aria-label="Pending review" />
                         ) : isUnread ? (
                           <CircleDot className="h-4 w-4 text-clay-strong" aria-label="Unread" />
                         ) : (
@@ -201,8 +220,24 @@ export default function NotificationsPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-semibold text-text-primary">{item.title}</p>
-                          <Badge variant={isRejected ? "error" : "approved"}>
-                            {isRejected ? "Feedback" : "Approved"}
+                          <Badge
+                            variant={
+                              isRejected
+                                ? "error"
+                                : isReapproval
+                                  ? "pending"
+                                  : isPendingReview
+                                    ? "neutral"
+                                    : "approved"
+                            }
+                          >
+                            {isRejected
+                              ? "Feedback"
+                              : isReapproval
+                                ? "Reapproval"
+                                : isPendingReview
+                                  ? "Needs review"
+                                  : "Approved"}
                           </Badge>
                           {isUnread ? <Badge variant="pending">New</Badge> : null}
                         </div>

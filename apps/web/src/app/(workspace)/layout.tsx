@@ -51,6 +51,25 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(ALERTS_UPDATED_EVENT, handler);
   }, [loadUnreadCount]);
 
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadUnreadCount();
+      }
+    };
+
+    const intervalId = window.setInterval(refreshIfVisible, 30_000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
+  }, [session, loadUnreadCount]);
+
   async function handleLogout() {
     setSigningOut(true);
     try {
