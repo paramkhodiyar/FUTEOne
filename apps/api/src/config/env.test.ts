@@ -35,4 +35,26 @@ describe("loadEnv", () => {
     });
     expect(prodConfig.cookieSecure).toBe(true);
   });
+
+  it("auto-detects Groq OpenAI-compatible defaults and supports custom endpoints", () => {
+    const groqConfig = loadEnv({
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_test",
+      GROQ_API_KEY: "gsk_test_placeholder",
+    });
+    expect(groqConfig.aiProvider).toBe("groq");
+    expect(groqConfig.aiBaseUrl).toBe("https://api.groq.com/openai/v1");
+    expect(groqConfig.aiModel).toBe("llama-3.3-70b-versatile");
+
+    const customConfig = loadEnv({
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://tester@localhost:5432/briefline_test",
+      AI_PROVIDER: "custom",
+      AI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai",
+      AI_API_KEY: "custom_placeholder",
+      AI_MODEL: "gemini-2.5-flash",
+    });
+    expect(customConfig.aiProvider).toBe("custom");
+    expect(customConfig.aiModel).toBe("gemini-2.5-flash");
+  });
 });

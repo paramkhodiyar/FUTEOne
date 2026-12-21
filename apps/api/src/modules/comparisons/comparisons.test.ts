@@ -249,6 +249,142 @@ describe("Phase 3: deterministic diff, evidence validation, AI retries, and perm
     expect(validation.validChanges[0]!.field).toBe("Entrance facade");
     expect(validation.validChanges[0]!.affectedDepartments).toEqual(["DESIGN", "MARKETING"]);
     expect(validation.rejectedCount).toBe(2);
+
+    const diffLines = computeDeterministicDiff(alphaV1Text.trim(), alphaV2Text.trim());
+    const unchangedClaim = validateDetectedChangesEvidence(
+      {
+        summary: "Hallucinated unchanged line",
+        changes: [
+          {
+            field: "Apartment mix",
+            changeKind: "MODIFIED",
+            oldValue: "2 BHK",
+            newValue: "3 BHK",
+            evidence: {
+              old: "Apartment mix: 2 and 3 BHK.",
+              new: "Apartment mix: 2 and 3 BHK.",
+            },
+            affectedDepartments: ["SALES"],
+            suggestedAction: "Should be blocked by diff cross-check.",
+            impactType: "EXPLICIT",
+          },
+        ],
+      },
+      alphaV1Text,
+      alphaV2Text,
+      diffLines,
+    );
+    expect(unchangedClaim.validChanges).toHaveLength(0);
+    expect(unchangedClaim.rejectedCount).toBe(1);
+  });
+
+  it("exposes safe AI status and supports evidence-checked manual verification fallback", async () => {
+    process.env.GROQ_API_KEY = "gsk_super_secret_should_never_leak";
+    resetEnvCacheForTest();
+
+    const designer = await loginAs(emails.alphaDesigner);
+    const marketing = await loginAs(emails.alphaMarketing);
+
+    const statusRes = await request(app)
+      .get("/api/v1/ai/status")
+      .set("Cookie", designer.sessionCookie);
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.data.configured).toBe(true);
+    expect(statusRes.body.data.provider).toBe("groq");
+    expect(statusRes.body.data.manualFallbackAvailable).toBe(true);
+    expect(JSON.stringify(statusRes.body)).not.toContain("gsk_super_secret");
+
+    delete process.env.GROQ_API_KEY;
+    resetEnvCacheForTest();
+
+    const unconfigured = await request(app)
+      .post("/api/v1/comparisons")
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({
+        projectId: alphaProjectId,
+        oldVersionId: alphaV1Id,
+        newVersionId: alphaV2Id,
+      });
+    expect(unconfigured.body.data.status).toBe("FAILED");
+    const comparisonId = unconfigured.body.data.id as string;
+
+    const forbiddenManual = await request(app)
+      .post(`/api/v1/comparisons/${comparisonId}/manual-changes`)
+      .set("Cookie", marketing.sessionCookie)
+      .set("x-csrf-token", marketing.csrfToken)
+      .send({
+        changes: [
+          {
+            field: "Entrance facade",
+            changeKind: "MODIFIED",
+            oldValue: "limestone",
+            newValue: "terracotta",
+            evidence: {
+              old: "Entrance facade: limestone.",
+              new: "Entrance facade: terracotta.",
+            },
+            affectedDepartments: ["DESIGN"],
+            suggestedAction: "Update renders.",
+            impactType: "EXPLICIT",
+          },
+        ],
+      });
+    expect(forbiddenManual.status).toBe(403);
+
+    const badManual = await request(app)
+      .post(`/api/v1/comparisons/${comparisonId}/manual-changes`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({
+        changes: [
+          {
+            field: "Fake field",
+            changeKind: "MODIFIED",
+            oldValue: "foo",
+            newValue: "bar",
+            evidence: { old: "nonexistent old", new: "nonexistent new" },
+            affectedDepartments: ["DESIGN"],
+            suggestedAction: "Should fail.",
+            impactType: "EXPLICIT",
+          },
+        ],
+      });
+    expect(badManual.status).toBe(400);
+
+    const okManual = await request(app)
+      .post(`/api/v1/comparisons/${comparisonId}/manual-changes`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({
+        summary: "Manually verified facade change.",
+        changes: [
+          {
+            field: "Entrance facade",
+            changeKind: "MODIFIED",
+            oldValue: "limestone",
+            newValue: "terracotta",
+            evidence: {
+              old: "Entrance facade: limestone.",
+              new: "Entrance facade: terracotta.",
+            },
+            affectedDepartments: ["DESIGN", "MARKETING"],
+            suggestedAction: "Update exterior visuals.",
+            impactType: "EXPLICIT",
+          },
+        ],
+      });
+    expect(okManual.status).toBe(200);
+    expect(okManual.body.data.status).toBe("COMPLETED");
+    expect(okManual.body.data.aiModel).toBe("manual-verification");
+    expect(okManual.body.data.changes).toHaveLength(1);
+    expect(okManual.body.data.changes[0].reviewStatus).toBe("PENDING");
+    expect(okManual.body.data.changes[0].evidenceVerified).toBe(true);
+
+    await getDatabasePool().query("DELETE FROM detected_changes WHERE comparison_id = $1", [
+      comparisonId,
+    ]);
+    await getDatabasePool().query("DELETE FROM comparisons WHERE id = $1", [comparisonId]);
   });
 
   it("handles AI failure safely, allows retry, stays idempotent, and hides pending items from Marketing", async () => {
