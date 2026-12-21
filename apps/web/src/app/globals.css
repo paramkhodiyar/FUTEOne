@@ -220,22 +220,22 @@
 @keyframes futeone-dialog-in {
   from {
     opacity: 0;
-    transform: translate3d(-50%, -48%, 0) scale(0.97);
+    scale: 0.96;
   }
   to {
     opacity: 1;
-    transform: translate3d(-50%, -50%, 0) scale(1);
+    scale: 1;
   }
 }
 
 @keyframes futeone-dialog-out {
   from {
     opacity: 1;
-    transform: translate3d(-50%, -50%, 0) scale(1);
+    scale: 1;
   }
   to {
     opacity: 0;
-    transform: translate3d(-50%, -48%, 0) scale(0.97);
+    scale: 0.96;
   }
 }
 
