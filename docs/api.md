@@ -36,6 +36,8 @@ State-changing authenticated endpoints require the `x-csrf-token` header matchin
 | `GET` | `/changes/:changeId` | `change:read_approved` | Change detail + append-only decision history |
 | `POST` | `/changes/:changeId/approve` | `change:approve` + CSRF | Atomic approve (optional note unless org requires it) |
 | `POST` | `/changes/:changeId/reject` | `change:reject` + CSRF | Atomic reject (required comment, notifies Designer) |
+| `POST` | `/changes/:changeId/resolve` | `document:upload` + CSRF | Link a corrected document version to an open rejected change |
+| `POST` | `/changes/:changeId/close` | `change:approve` + CSRF | Approve rework and archive a rejected change |
 | `GET` | `/notifications` | `notification:read` | Current user's searchable, paginated alerts |
 | `GET` | `/notifications/unread-count` | `notification:read` | Unread alert count |
 | `PATCH` | `/notifications/:notificationId/read` | `notification:read` + CSRF | Mark alert read or unread |

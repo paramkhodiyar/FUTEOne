@@ -11,9 +11,11 @@ import { getLogger } from "../../infrastructure/logger/logger.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { findOrganisationByTenant } from "../organisations/organisation.repository.js";
 import {
+  closeRejectedChangeAtomically,
   countChangesByTenant,
   decideChangeAtomically,
   findChangeDetailByTenant,
+  linkCorrectedVersionToChange,
   listChangesByTenant,
 } from "./change.repository.js";
 
@@ -36,6 +38,7 @@ export async function getAuthorizedChangesWithCount(params: {
         projectId: params.query.projectId,
         department,
         q: params.query.q,
+        archived: params.query.archived,
         sort: params.query.sort,
         limit: params.query.limit,
         offset: params.query.offset,
@@ -46,6 +49,7 @@ export async function getAuthorizedChangesWithCount(params: {
         projectId: params.query.projectId,
         department,
         q: params.query.q,
+        archived: params.query.archived,
       }),
     ]);
     return { items, total };
@@ -58,6 +62,7 @@ export async function getAuthorizedChangesWithCount(params: {
       projectId: params.query.projectId,
       department: params.query.department,
       q: params.query.q,
+      archived: params.query.archived,
       sort: params.query.sort,
       limit: params.query.limit,
       offset: params.query.offset,
@@ -68,6 +73,7 @@ export async function getAuthorizedChangesWithCount(params: {
       projectId: params.query.projectId,
       department: params.query.department,
       q: params.query.q,
+      archived: params.query.archived,
     }),
   ]);
   return { items, total };
@@ -207,6 +213,90 @@ export async function submitChangeDecision(params: {
       reviewerId: params.reviewerId,
     },
     "Change review decision recorded",
+  );
+
+  return getAuthorizedChangeDetail({
+    organisationId: params.organisationId,
+    role: params.reviewerRole,
+    changeId: params.changeId,
+  });
+}
+
+export async function resolveRejectedChange(params: {
+  organisationId: string;
+  changeId: string;
+  versionId: string;
+  actorId: string;
+  actorRole: UserRole;
+  requestId?: string;
+}): Promise<ChangeDetail> {
+  const outcome = await linkCorrectedVersionToChange({
+    organisationId: params.organisationId,
+    changeId: params.changeId,
+    versionId: params.versionId,
+    actorId: params.actorId,
+  });
+
+  if (outcome.status === "not_found") {
+    throw new AppError(404, "NOT_FOUND", "Change not found.");
+  }
+  if (outcome.status === "invalid_state") {
+    throw new AppError(409, "CONFLICT", "Only open rejected changes can receive rework.");
+  }
+  if (outcome.status === "invalid_version") {
+    throw new AppError(400, "BAD_REQUEST", "Corrected version must belong to the same project.");
+  }
+
+  getLogger().info(
+    {
+      event: "change.rework_uploaded",
+      requestId: params.requestId,
+      organisationId: params.organisationId,
+      changeId: params.changeId,
+      versionId: params.versionId,
+      actorId: params.actorId,
+    },
+    "Corrected version linked to rejected change",
+  );
+
+  return getAuthorizedChangeDetail({
+    organisationId: params.organisationId,
+    role: params.actorRole,
+    changeId: params.changeId,
+  });
+}
+
+export async function closeRejectedChange(params: {
+  organisationId: string;
+  changeId: string;
+  reviewerId: string;
+  reviewerRole: UserRole;
+  comment?: string;
+  requestId?: string;
+}): Promise<ChangeDetail> {
+  const outcome = await closeRejectedChangeAtomically({
+    organisationId: params.organisationId,
+    changeId: params.changeId,
+    reviewerId: params.reviewerId,
+    comment: params.comment?.trim() || null,
+  });
+
+  if (outcome.status === "not_found") {
+    throw new AppError(404, "NOT_FOUND", "Change not found.");
+  }
+  if (outcome.status === "invalid_state") {
+    throw new AppError(409, "CONFLICT", "Only open rejected changes can be closed and archived.");
+  }
+
+  getLogger().info(
+    {
+      event: "change.closed",
+      requestId: params.requestId,
+      organisationId: params.organisationId,
+      changeId: params.changeId,
+      reviewerId: params.reviewerId,
+    },
+    "Rejected change closed and archived",
   );
 
   return getAuthorizedChangeDetail({

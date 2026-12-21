@@ -36,6 +36,10 @@ interface ChangeRow {
   suggested_action: string;
   impact_type: ImpactType;
   review_status: ReviewStatus;
+  resolved_by_version_id: string | null;
+  resolved_by_version_number: number | null;
+  resolved_at: Date | null;
+  closed_at: Date | null;
   created_at: Date;
   updated_at: Date;
   decision_id: string | null;
@@ -111,6 +115,10 @@ function mapChangeRow(row: ChangeRow): ChangeListItem {
     suggestedAction: row.suggested_action,
     impactType: row.impact_type,
     reviewStatus: row.review_status,
+    resolvedByVersionId: row.resolved_by_version_id,
+    resolvedByVersionNumber: row.resolved_by_version_number,
+    resolvedAt: row.resolved_at ? row.resolved_at.toISOString() : null,
+    closedAt: row.closed_at ? row.closed_at.toISOString() : null,
     latestDecision,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -132,6 +140,7 @@ export async function listChangesByTenant(params: {
   projectId?: string;
   department?: Department;
   q?: string;
+  archived?: boolean;
   sort?: ChangeSort;
   limit: number;
   offset: number;
@@ -157,6 +166,10 @@ export async function listChangesByTenant(params: {
        dc.suggested_action,
        dc.impact_type,
        dc.review_status,
+       dc.resolved_by_version_id,
+       rv.version_number AS resolved_by_version_number,
+       dc.resolved_at,
+       dc.closed_at,
        dc.created_at,
        dc.updated_at,
        ld.id AS decision_id,
@@ -175,6 +188,8 @@ export async function listChangesByTenant(params: {
        ON ov.id = c.old_version_id AND ov.organisation_id = c.organisation_id
      INNER JOIN document_versions nv
        ON nv.id = c.new_version_id AND nv.organisation_id = c.organisation_id
+     LEFT JOIN document_versions rv
+       ON rv.id = dc.resolved_by_version_id AND rv.organisation_id = dc.organisation_id
      LEFT JOIN LATERAL (
        SELECT
          rd.id,
@@ -196,6 +211,7 @@ export async function listChangesByTenant(params: {
        AND ($3::uuid IS NULL OR dc.project_id = $3)
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
        AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
+       AND ($8::boolean IS NULL OR ($8 = TRUE AND dc.closed_at IS NOT NULL) OR ($8 = FALSE AND dc.closed_at IS NULL))
      ORDER BY ${orderBy}
      LIMIT $6 OFFSET $7`,
     [
@@ -206,6 +222,7 @@ export async function listChangesByTenant(params: {
       search,
       params.limit,
       params.offset,
+      params.archived ?? null,
     ],
   );
 
@@ -218,6 +235,7 @@ export async function countChangesByTenant(params: {
   projectId?: string;
   department?: Department;
   q?: string;
+  archived?: boolean;
 }): Promise<number> {
   const search = params.q?.trim() ? `%${params.q.trim()}%` : null;
   const result = await getDatabasePool().query<{ total: string }>(
@@ -229,13 +247,15 @@ export async function countChangesByTenant(params: {
        AND ($2::text IS NULL OR dc.review_status = $2)
        AND ($3::uuid IS NULL OR dc.project_id = $3)
        AND ($4::text IS NULL OR $4 = ANY(dc.affected_departments))
-       AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)`,
+       AND ($5::text IS NULL OR dc.field ILIKE $5 OR p.name ILIKE $5 OR COALESCE(dc.old_value, '') ILIKE $5 OR COALESCE(dc.new_value, '') ILIKE $5 OR dc.suggested_action ILIKE $5)
+       AND ($6::boolean IS NULL OR ($6 = TRUE AND dc.closed_at IS NOT NULL) OR ($6 = FALSE AND dc.closed_at IS NULL))`,
     [
       params.organisationId,
       params.status ?? null,
       params.projectId ?? null,
       params.department ?? null,
       search,
+      params.archived ?? null,
     ],
   );
   return Number(result.rows[0]?.total ?? 0);
@@ -269,6 +289,10 @@ export async function findChangeDetailByTenant(params: {
        dc.suggested_action,
        dc.impact_type,
        dc.review_status,
+       dc.resolved_by_version_id,
+       rv.version_number AS resolved_by_version_number,
+       dc.resolved_at,
+       dc.closed_at,
        dc.created_at,
        dc.updated_at,
        NULL::uuid AS decision_id,
@@ -287,6 +311,8 @@ export async function findChangeDetailByTenant(params: {
        ON ov.id = c.old_version_id AND ov.organisation_id = c.organisation_id
      INNER JOIN document_versions nv
        ON nv.id = c.new_version_id AND nv.organisation_id = c.organisation_id
+     LEFT JOIN document_versions rv
+       ON rv.id = dc.resolved_by_version_id AND rv.organisation_id = dc.organisation_id
      WHERE dc.organisation_id = $1
        AND dc.id = $2
        AND ($3::boolean = FALSE OR dc.review_status = 'APPROVED')
@@ -410,6 +436,19 @@ export async function decideChangeAtomically(params: {
         affectedDepartments: changed.affected_departments,
         comment: params.comment,
       });
+      await client.query(
+        `UPDATE detected_changes dc
+           SET closed_at = NOW(),
+               updated_at = NOW()
+           FROM comparisons c
+           WHERE c.id = (SELECT comparison_id FROM detected_changes WHERE id = $2 AND organisation_id = $1)
+             AND c.organisation_id = $1
+             AND dc.organisation_id = $1
+             AND dc.review_status = 'REJECTED'
+             AND dc.closed_at IS NULL
+             AND dc.resolved_by_version_id = c.new_version_id`,
+        [params.organisationId, params.changeId],
+      );
     } else if (params.comment) {
       notificationsCreated = await createRejectionNotifications(client, {
         organisationId: params.organisationId,
@@ -439,6 +478,156 @@ export async function decideChangeAtomically(params: {
 
     await client.query("COMMIT");
     return { status: "ok", changeId: params.changeId };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function linkCorrectedVersionToChange(params: {
+  organisationId: string;
+  changeId: string;
+  versionId: string;
+  actorId: string;
+}): Promise<
+  | { status: "ok" }
+  | { status: "not_found" }
+  | { status: "invalid_state" }
+  | { status: "invalid_version" }
+> {
+  const client = await getDatabasePool().connect();
+  try {
+    await client.query("BEGIN");
+
+    const changeResult = await client.query<{
+      id: string;
+      project_id: string;
+      review_status: ReviewStatus;
+      closed_at: Date | null;
+      field: string;
+    }>(
+      `SELECT id, project_id, review_status, closed_at, field
+       FROM detected_changes
+       WHERE organisation_id = $1 AND id = $2
+       FOR UPDATE`,
+      [params.organisationId, params.changeId],
+    );
+    const change = changeResult.rows[0];
+    if (!change) {
+      await client.query("ROLLBACK");
+      return { status: "not_found" };
+    }
+    if (change.review_status !== "REJECTED" || change.closed_at !== null) {
+      await client.query("ROLLBACK");
+      return { status: "invalid_state" };
+    }
+
+    const versionCheck = await client.query<{ id: string; version_number: number }>(
+      `SELECT id, version_number
+       FROM document_versions
+       WHERE organisation_id = $1 AND project_id = $2 AND id = $3
+       LIMIT 1`,
+      [params.organisationId, change.project_id, params.versionId],
+    );
+    const version = versionCheck.rows[0];
+    if (!version) {
+      await client.query("ROLLBACK");
+      return { status: "invalid_version" };
+    }
+
+    await client.query(
+      `UPDATE detected_changes
+       SET resolved_by_version_id = $3,
+           resolved_at = NOW(),
+           updated_at = NOW()
+       WHERE organisation_id = $1 AND id = $2`,
+      [params.organisationId, params.changeId, params.versionId],
+    );
+
+    await recordAuditEvent(client, {
+      organisationId: params.organisationId,
+      actorId: params.actorId,
+      eventType: "CHANGE_REWORK_UPLOADED",
+      targetType: "detected_change",
+      targetReference: params.changeId,
+      metadata: {
+        projectId: change.project_id,
+        field: change.field,
+        versionId: version.id,
+        versionNumber: version.version_number,
+      },
+    });
+
+    await client.query("COMMIT");
+    return { status: "ok" };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function closeRejectedChangeAtomically(params: {
+  organisationId: string;
+  changeId: string;
+  reviewerId: string;
+  comment: string | null;
+}): Promise<{ status: "ok" } | { status: "not_found" } | { status: "invalid_state" }> {
+  const client = await getDatabasePool().connect();
+  try {
+    await client.query("BEGIN");
+
+    const updated = await client.query<{ id: string; project_id: string; field: string }>(
+      `UPDATE detected_changes
+       SET closed_at = NOW(),
+           updated_at = NOW()
+       WHERE organisation_id = $1
+         AND id = $2
+         AND review_status = 'REJECTED'
+         AND closed_at IS NULL
+       RETURNING id, project_id, field`,
+      [params.organisationId, params.changeId],
+    );
+
+    const changed = updated.rows[0];
+    if (!changed) {
+      const exists = await client.query<{ id: string }>(
+        `SELECT id FROM detected_changes WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+        [params.organisationId, params.changeId],
+      );
+      await client.query("ROLLBACK");
+      return exists.rows[0] ? { status: "invalid_state" } : { status: "not_found" };
+    }
+
+    await client.query(
+      `INSERT INTO review_decisions (organisation_id, change_id, reviewer_id, decision, comment)
+       VALUES ($1, $2, $3, 'APPROVED', $4)`,
+      [
+        params.organisationId,
+        params.changeId,
+        params.reviewerId,
+        params.comment ?? "Corrected revision approved and item archived.",
+      ],
+    );
+
+    await recordAuditEvent(client, {
+      organisationId: params.organisationId,
+      actorId: params.reviewerId,
+      eventType: "CHANGE_CLOSED",
+      targetType: "detected_change",
+      targetReference: params.changeId,
+      metadata: {
+        projectId: changed.project_id,
+        field: changed.field,
+        hasComment: Boolean(params.comment),
+      },
+    });
+
+    await client.query("COMMIT");
+    return { status: "ok" };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

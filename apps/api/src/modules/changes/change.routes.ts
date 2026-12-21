@@ -1,6 +1,8 @@
 import {
   changeIdParamSchema,
+  closeChangeRequestSchema,
   listChangesQuerySchema,
+  resolveChangeRequestSchema,
   reviewDecisionRequestSchema,
   type ApiSuccessResponse,
   type ChangeDetail,
@@ -12,9 +14,11 @@ import { requirePermission } from "../../middleware/authorize.js";
 import { requireCsrf } from "../../middleware/csrf.js";
 import { approvalRateLimiter } from "../../middleware/rate-limit.js";
 import {
+  closeRejectedChange,
   formatChangesCsv,
   getAuthorizedChangeDetail,
   getAuthorizedChangesWithCount,
+  resolveRejectedChange,
   submitChangeDecision,
 } from "./change.service.js";
 
@@ -130,6 +134,57 @@ changeRouter.post(
       reviewerId: req.auth!.userId,
       reviewerRole: req.auth!.role,
       decision: "REJECTED",
+      comment: body.comment,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: updated,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.post(
+  "/changes/:changeId/resolve",
+  authenticate,
+  requireCsrf,
+  requirePermission("document:upload"),
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const body = resolveChangeRequestSchema.parse(req.body);
+    const updated = await resolveRejectedChange({
+      organisationId: req.tenant!.organisationId,
+      changeId,
+      versionId: body.versionId,
+      actorId: req.auth!.userId,
+      actorRole: req.auth!.role,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: updated,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.post(
+  "/changes/:changeId/close",
+  authenticate,
+  requireCsrf,
+  requirePermission("change:approve"),
+  approvalRateLimiter,
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const body = closeChangeRequestSchema.parse(req.body ?? {});
+    const updated = await closeRejectedChange({
+      organisationId: req.tenant!.organisationId,
+      changeId,
+      reviewerId: req.auth!.userId,
+      reviewerRole: req.auth!.role,
       comment: body.comment,
       requestId: req.requestId,
     });

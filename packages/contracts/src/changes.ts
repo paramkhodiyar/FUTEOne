@@ -25,10 +25,24 @@ export const listChangesQuerySchema = z.object({
   projectId: z.string().uuid("Invalid project ID.").optional(),
   department: departmentSchema.optional(),
   q: z.string().trim().max(120).optional(),
+  archived: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
   sort: changeSortSchema.default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
 });
+
+export const resolveChangeRequestSchema = z.object({
+  versionId: z.string().uuid("Invalid document version ID."),
+});
+export type ResolveChangeRequest = z.infer<typeof resolveChangeRequestSchema>;
+
+export const closeChangeRequestSchema = z.object({
+  comment: z.string().trim().max(1000).optional(),
+});
+export type CloseChangeRequest = z.infer<typeof closeChangeRequestSchema>;
 
 export type ListChangesQuery = z.infer<typeof listChangesQuerySchema>;
 
@@ -71,6 +85,10 @@ export const changeListItemSchema = z.object({
   suggestedAction: z.string(),
   impactType: impactTypeSchema,
   reviewStatus: reviewStatusSchema,
+  resolvedByVersionId: z.string().uuid().nullable(),
+  resolvedByVersionNumber: z.number().int().positive().nullable(),
+  resolvedAt: z.string().nullable(),
+  closedAt: z.string().nullable(),
   latestDecision: reviewDecisionRecordSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
