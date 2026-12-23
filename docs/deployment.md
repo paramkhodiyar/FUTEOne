@@ -54,7 +54,7 @@ Health check path: `GET /api/v1/health`
 
 | Variable | Production value |
 |---|---|
-| `API_PROXY_TARGET` | Internal or public HTTPS base URL of the API (no trailing slash) |
+| `API_INTERNAL_URL` | Internal or public HTTPS base URL of the API (no trailing slash) |
 | `NEXT_PUBLIC_API_BASE_URL` | `/api/v1` (keeps cookies same-origin through Next.js rewrite) |
 | `NEXT_PUBLIC_CSRF_COOKIE_NAME` | `futeone_csrf` |
 
