@@ -4,6 +4,7 @@ import {
   listChangesQuerySchema,
   resolveChangeRequestSchema,
   reviewDecisionRequestSchema,
+  updateChangePrioritySchema,
   type ApiSuccessResponse,
   type ChangeDetail,
   type ChangeListItem,
@@ -20,6 +21,7 @@ import {
   getAuthorizedChangesWithCount,
   resolveRejectedChange,
   submitChangeDecision,
+  updateChangePriority,
 } from "./change.service.js";
 
 export const changeRouter = Router();
@@ -188,6 +190,31 @@ changeRouter.post(
       reviewerId: req.auth!.userId,
       reviewerRole: req.auth!.role,
       comment: body.comment,
+      requestId: req.requestId,
+    });
+
+    const payload: ApiSuccessResponse<ChangeDetail> = {
+      success: true,
+      data: updated,
+    };
+    res.status(200).json(payload);
+  },
+);
+
+changeRouter.patch(
+  "/changes/:changeId/priority",
+  authenticate,
+  requireCsrf,
+  requirePermission("document:upload"),
+  async (req, res) => {
+    const { changeId } = changeIdParamSchema.parse(req.params);
+    const body = updateChangePrioritySchema.parse(req.body);
+    const updated = await updateChangePriority({
+      organisationId: req.tenant!.organisationId,
+      changeId,
+      priority: body.priority,
+      actorId: req.auth!.userId,
+      actorRole: req.auth!.role,
       requestId: req.requestId,
     });
 

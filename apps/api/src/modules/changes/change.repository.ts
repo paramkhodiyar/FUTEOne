@@ -672,3 +672,62 @@ export async function closeRejectedChangeAtomically(params: {
     client.release();
   }
 }
+
+export async function updateChangePriorityAtomically(params: {
+  organisationId: string;
+  changeId: string;
+  priority: number;
+  actorId: string;
+}): Promise<{ status: "ok" } | { status: "not_found" } | { status: "invalid_state" }> {
+  const client = await getDatabasePool().connect();
+  try {
+    await client.query("BEGIN");
+
+    const updated = await client.query<{
+      id: string;
+      project_id: string;
+      field: string;
+    }>(
+      `UPDATE detected_changes
+       SET priority = $3,
+           updated_at = NOW()
+       WHERE organisation_id = $1
+         AND id = $2
+         AND closed_at IS NULL
+         AND review_status IN ('PENDING', 'REJECTED')
+       RETURNING id, project_id, field`,
+      [params.organisationId, params.changeId, params.priority],
+    );
+
+    const changed = updated.rows[0];
+    if (!changed) {
+      const exists = await client.query<{ id: string }>(
+        `SELECT id FROM detected_changes WHERE organisation_id = $1 AND id = $2 LIMIT 1`,
+        [params.organisationId, params.changeId],
+      );
+      await client.query("ROLLBACK");
+      return exists.rows[0] ? { status: "invalid_state" } : { status: "not_found" };
+    }
+
+    await recordAuditEvent(client, {
+      organisationId: params.organisationId,
+      actorId: params.actorId,
+      eventType: "CHANGE_PRIORITY_UPDATED",
+      targetType: "detected_change",
+      targetReference: params.changeId,
+      metadata: {
+        projectId: changed.project_id,
+        field: changed.field,
+        priority: params.priority,
+      },
+    });
+
+    await client.query("COMMIT");
+    return { status: "ok" };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

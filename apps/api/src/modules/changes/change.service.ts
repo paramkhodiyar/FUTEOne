@@ -17,6 +17,7 @@ import {
   findChangeDetailByTenant,
   linkCorrectedVersionToChange,
   listChangesByTenant,
+  updateChangePriorityAtomically,
 } from "./change.repository.js";
 
 export async function getAuthorizedChangesWithCount(params: {
@@ -308,6 +309,51 @@ export async function closeRejectedChange(params: {
   return getAuthorizedChangeDetail({
     organisationId: params.organisationId,
     role: params.reviewerRole,
+    changeId: params.changeId,
+  });
+}
+
+export async function updateChangePriority(params: {
+  organisationId: string;
+  changeId: string;
+  priority: number;
+  actorId: string;
+  actorRole: UserRole;
+  requestId?: string;
+}): Promise<ChangeDetail> {
+  const outcome = await updateChangePriorityAtomically({
+    organisationId: params.organisationId,
+    changeId: params.changeId,
+    priority: params.priority,
+    actorId: params.actorId,
+  });
+
+  if (outcome.status === "not_found") {
+    throw new AppError(404, "NOT_FOUND", "Change not found.");
+  }
+  if (outcome.status === "invalid_state") {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "Priority can only be updated on open pending or rejected changes.",
+    );
+  }
+
+  getLogger().info(
+    {
+      event: "change.priority_updated",
+      requestId: params.requestId,
+      organisationId: params.organisationId,
+      changeId: params.changeId,
+      priority: params.priority,
+      actorId: params.actorId,
+    },
+    "Change priority updated",
+  );
+
+  return getAuthorizedChangeDetail({
+    organisationId: params.organisationId,
+    role: params.actorRole,
     changeId: params.changeId,
   });
 }

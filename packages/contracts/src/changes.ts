@@ -51,6 +51,11 @@ export const closeChangeRequestSchema = z.object({
 });
 export type CloseChangeRequest = z.infer<typeof closeChangeRequestSchema>;
 
+export const updateChangePrioritySchema = z.object({
+  priority: z.coerce.number().int().min(1).max(3),
+});
+export type UpdateChangePriorityRequest = z.infer<typeof updateChangePrioritySchema>;
+
 export type ListChangesQuery = z.infer<typeof listChangesQuerySchema>;
 
 export const reviewDecisionRequestSchema = z.object({

@@ -471,4 +471,34 @@ describe("Phase 4: approvals, atomic transitions, audit log, and department feed
       .set("Cookie", designer.sessionCookie);
     expect(archivedAfter.body.data.map((c: { id: string }) => c.id)).toContain(rejectedChangeId);
   });
+
+  it("lets Designers update priority on open changes and blocks Marketing", async () => {
+    const designer = await loginAs(emails.alphaDesigner);
+    const marketing = await loginAs(emails.alphaMarketing);
+
+    const openPending = await request(app)
+      .post(`/api/v1/changes/${marketingChangeId}/approve`)
+      .set("Cookie", marketing.sessionCookie);
+    expect(openPending.status).toBe(403);
+
+    await getDatabasePool().query(
+      `UPDATE detected_changes SET review_status = 'PENDING', closed_at = NULL WHERE id = $1`,
+      [designOnlyChangeId],
+    );
+
+    const mktPriority = await request(app)
+      .patch(`/api/v1/changes/${designOnlyChangeId}/priority`)
+      .set("Cookie", marketing.sessionCookie)
+      .set("x-csrf-token", marketing.csrfToken)
+      .send({ priority: 1 });
+    expect(mktPriority.status).toBe(403);
+
+    const designerPriority = await request(app)
+      .patch(`/api/v1/changes/${designOnlyChangeId}/priority`)
+      .set("Cookie", designer.sessionCookie)
+      .set("x-csrf-token", designer.csrfToken)
+      .send({ priority: 1 });
+    expect(designerPriority.status).toBe(200);
+    expect(designerPriority.body.data.priority).toBe(1);
+  });
 });
