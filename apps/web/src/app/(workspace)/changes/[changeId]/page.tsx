@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChangeDecisionActions } from "@/components/changes/change-decision-actions";
 import { PriorityBadge } from "@/components/changes/priority-badge";
+import { PrioritySelector } from "@/components/changes/priority-selector";
 import { DetectedChangeCard } from "@/components/comparison/detected-change-card";
 import { UploadDropzone } from "@/components/documents/upload-dropzone";
 import { PageHeader } from "@/components/layout/page-header";
@@ -181,7 +182,19 @@ export default function ChangeDetailPage() {
         className="mb-0"
         actions={
           <>
-            {detail.resolvedByVersionNumber ? <PriorityBadge priority={detail.priority} /> : null}
+            {detail.reviewStatus === "PENDING" || detail.resolvedByVersionNumber ? (
+              <PriorityBadge priority={detail.priority} />
+            ) : null}
+            {detail.reviewStatus === "PENDING" && !detail.closedAt && canUpload ? (
+              <PrioritySelector
+                changeId={detail.id}
+                value={detail.priority}
+                onUpdated={(updated) => {
+                  setDetail(updated);
+                  setPriority(updated.priority);
+                }}
+              />
+            ) : null}
             {isArchived ? (
               <Badge variant="neutral">
                 <Archive className="h-3 w-3" aria-hidden="true" />

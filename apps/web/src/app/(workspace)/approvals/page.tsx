@@ -41,7 +41,7 @@ export default function ApprovalsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [selectedProjectName, setSelectedProjectName] = useState<string>("");
-  const [sortBy, setSortBy] = useState<ChangeSort>("newest");
+  const [sortBy, setSortBy] = useState<ChangeSort>("priority");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -122,7 +122,7 @@ export default function ApprovalsPage() {
   function handleQueueChange(nextQueue: ChangeQueue) {
     setQueue(nextQueue);
     setPage(1);
-    setSortBy(nextQueue === "reapproval" ? "priority" : "newest");
+    setSortBy("priority");
   }
 
   async function handleApproveRework(change: ChangeListItem) {
@@ -309,16 +309,10 @@ export default function ApprovalsPage() {
                       <span>
                         v{change.oldVersionNumber} → v{change.newVersionNumber}
                       </span>
-                      {queue === "reapproval" ? (
-                        <>
-                          <span>·</span>
-                          <PriorityBadge priority={change.priority} />
-                          {change.resolvedByVersionNumber ? (
-                            <Badge variant="approved">
-                              Fix in v{change.resolvedByVersionNumber}
-                            </Badge>
-                          ) : null}
-                        </>
+                      <span>·</span>
+                      <PriorityBadge priority={change.priority} />
+                      {queue === "reapproval" && change.resolvedByVersionNumber ? (
+                        <Badge variant="approved">Fix in v{change.resolvedByVersionNumber}</Badge>
                       ) : null}
                     </>
                   }
